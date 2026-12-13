@@ -539,13 +539,14 @@ function segSeg(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y){
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 // ================= settings =================
-const S=Object.assign({fx:2,scream:1,score:10,crate:12,blood:1,fade:0,hide:0,mirror:0,ff:0,bot:1,vol:0.8,lines:1,tAim:1,tAuto:1,tHap:1,tVib:1,tOp:1,tHide:1,tLine:0.05,cam:0},store.get('sa_settings',{}));
+const S=Object.assign({fx:2,scream:1,score:10,crate:12,blood:1,fade:0,hide:0,mirror:0,ff:0,bot:1,vol:0.8,lines:1,tAim:1,tAuto:1,tHap:1,tVib:1,tOp:1,tHide:1,tLine:0.05,cam:0,lethal:1},store.get('sa_settings',{}));
 const SET_DEF=[
   ['score','Score to win',[[5,'5'],[10,'10'],[20,'20'],[30,'30']]],
   ['crate','Weapon crate drop',[[7,'Every 7 s'],[12,'Every 12 s'],[20,'Every 20 s'],[0,'Off']]],
   ['blood','Blood',[[0,'Off'],[1,'Normal'],[2,'Extreme']]],
   ['fade','Blood on wall',[[0,'Stays'],[1,'Slowly fades'],[2,'Off']]],
   ['ff','Friendly fire',[[0,'Off'],[1,'On']]],
+  ['lethal','Damage',[[1,'Deadly: 1 to 3 hits'],[0,'Classic']]],
   ['bot','Bot skill',[[0,'Easy'],[1,'Normal'],[2,'Hard']]],
   ['hide','Terrain lines',[[0,'Visible'],[1,'Hidden (match real wall)']]],
   ['mirror','Projection',[[0,'Front'],[1,'Rear (mirrored)']]],
@@ -636,6 +637,10 @@ const SPR={
   mist:[0,1].map(()=>mkCanvas(64,(g,n)=>puff(g,n,['rgba(230,60,60,.45)','rgba(150,10,15,.3)','rgba(60,0,0,0)'],7))),
   zmist:[0,1].map(()=>mkCanvas(64,(g,n)=>puff(g,n,['rgba(170,60,40,.45)','rgba(100,20,10,.3)','rgba(40,0,0,0)'],7))),
   dust:[0,1,2,3].map(()=>mkCanvas(96,(g,n)=>puff(g,n,['rgba(238,234,226,.6)','rgba(172,166,158,.36)','rgba(60,58,54,0)'],11))),
+  bvap:[0,1,2,3].map(()=>mkCanvas(96,(g,n)=>puff(g,n,['rgba(240,64,64,.58)','rgba(158,16,24,.4)','rgba(56,0,6,0)'],11))),
+  bvapD:[0,1,2,3].map(()=>mkCanvas(96,(g,n)=>puff(g,n,['rgba(176,30,36,.58)','rgba(96,8,14,.42)','rgba(26,0,3,0)'],11))),
+  zvap:[0,1,2,3].map(()=>mkCanvas(96,(g,n)=>puff(g,n,['rgba(196,78,44,.56)','rgba(116,30,14,.4)','rgba(42,6,0,0)'],11))),
+  zvapD:[0,1,2,3].map(()=>mkCanvas(96,(g,n)=>puff(g,n,['rgba(130,44,24,.56)','rgba(70,16,8,.42)','rgba(20,3,0,0)'],11))),
   dustD:[0,1,2,3].map(()=>mkCanvas(96,(g,n)=>puff(g,n,['rgba(150,144,138,.55)','rgba(92,88,84,.38)','rgba(28,26,24,0)'],11))),
   fire:mkCanvas(128,(g,n)=>{for(let i=0;i<7;i++){const x=n/2+rnd(-n*.12,n*.12),y=n/2+rnd(-n*.12,n*.12),r=rnd(n*.25,n*.42);const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,250,225,.75)');gr.addColorStop(.3,'rgba(255,205,80,.6)');gr.addColorStop(.65,'rgba(255,100,20,.35)');gr.addColorStop(1,'rgba(120,10,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}}),
   drop:{}
@@ -1587,13 +1592,14 @@ function stamp(x,y,r,col,ux=0,uy=0,str=0){if(S.fade===2)return;
 function updDrips(dt){for(let i=G.drips.length-1;i>=0;i--){const d=G.drips[i];const step=Math.min(d.len,d.v*dt);d.v*=Math.pow(.75,dt);
   dctx.save();dctx.strokeStyle=d.col;dctx.globalAlpha=.8;dctx.lineWidth=d.w;dctx.lineCap='round';dctx.beginPath();dctx.moveTo(d.x,d.y);dctx.lineTo(d.x,d.y+step);dctx.stroke();dctx.restore();
   d.y+=step;d.len-=step;d.w*=.995;if(d.len<=0||d.v<2){dctx.save();dctx.fillStyle=d.col;dctx.globalAlpha=.8;dctx.beginPath();dctx.arc(d.x,d.y,d.w*.9,0,7);dctx.fill();dctx.restore();G.drips.splice(i,1)}}}
+function lethalK(o,w,dmg,att){if(!S.lethal||!dmg||(att&&att.isZ)||o.inf)return 1;const need=(w&&w.pel?20:52)*Math.max(1,(o.maxHp||100)/100);return Math.max(1,need/dmg)}
 function damage(o,dmg,part,ux,uy,w,att,hx,hy,opt={}){
   if(!o.alive)return;
   if(NET.role==='host'&&att&&att!==o&&!opt.claim&&netIsPlay(att))return; // that guest reports its own hits
   if(o.prot>0&&!o.isZ){G.pts.push({k:'spark',x:hx,y:hy,vx:-ux*200,vy:-uy*200,life:.2,max:.2,col:'#fff',g:0});return}
   if(NET.role==='client'&&att&&att.netLocal)netClaim(o,dmg,part,ux,uy,w,hx,hy,opt);
   const mult=part.n==='head'?2.2:part.n==='torso'?1:.65;const amt=dmg*mult;
-  if(NET.role!=='client')o.hp-=amt;if(isNetDev(o.dev))o.nHit=(o.nHit|0)+1;o.lastAtt=att;o.lastAttT=4;o.lastW=w;o.hitFlash=.08;o.lastPart=part.n;
+  if(NET.role!=='client')o.hp-=amt*lethalK(o,w,dmg,att);if(isNetDev(o.dev))o.nHit=(o.nHit|0)+1;o.lastAtt=att;o.lastAttT=4;o.lastW=w;o.hitFlash=.08;o.lastPart=part.n;
   {// bullet energy: pistols nudge, rifles shove, .50 / rail throw the body
    const vel=w.melee?1.4:({Y:1,G:.85,O:1.3,R:2.3,X:2.6}[w.c]||1)*(w.pel?.65:1);
    const key=part.n==='head'?'head':part.limb||'torso',imp=Math.min(1300,clamp(amt*8,110,700)*vel)*(o.isZ?1.2:1),sw=o.sway;
@@ -1607,6 +1613,7 @@ function damage(o,dmg,part,ux,uy,w,att,hx,hy,opt={}){
    o.stun=Math.max(o.stun||0,Math.min(key[0]==='l'?.7:.45,amt/60*vel))}
   const bc=bloodCol(o),big=w.sv>=5;
   if(S.fx>=1)G.pts.push({k:'hitfx',x:hx,y:hy,a:Math.atan2(uy,ux),life:.09,max:.09,sz:big?2:1});
+  bloodVapor(hx,hy,ux,uy,o,w);
   if(S.blood)for(let i=0;i<(big?3:1);i++)G.pts.push({k:'mist',z:o.isZ,x:hx,y:hy,vx:ux*rnd(60,220)+rnd(-30,30),vy:uy*rnd(60,220)-rnd(0,40),life:rnd(.35,.6),max:.6,sz:rnd(10,18)*(big?1.6:1)});
   blood(hx,hy,ux,uy,clamp(amt*.32,3,big?34:22),bc,big?1.7:1,big?.55:.4,big?.35:.7);
   if(big&&opt.thru){ // .50 through-body: long streaks splashed onto the wall behind
@@ -1669,11 +1676,29 @@ function drawDustLayer(){
   g.setTransform(.5,0,0,.5,0,0);
   for(const p of G.pts){const k=p.k;
     if(k==='ipuff'||k==='ihaze'){if(p.dl>0)continue;const age=p.max-p.life,u=1-p.life/p.max,al=p.al*Math.min(1,age*14)*Math.pow(Math.max(0,1-u),1.35);if(al<.008)continue;
-      const r=p.r*2.3;g.globalAlpha=Math.min(1,al);g.drawImage((p.dk?SPR.dustD:SPR.dust)[p.v],p.x-r,p.y-r,r*2,r*2)}
+      const r=p.r*2.3;g.globalAlpha=Math.min(1,al);g.drawImage((p.bs||(p.dk?SPR.dustD:SPR.dust))[p.v],p.x-r,p.y-r,r*2,r*2)}
     else if(k==='smoke'){const a=clamp(p.life/p.max,0,1),r=p.sz*2.4;g.globalAlpha=Math.min(1,a*(p.dark?1.1:.9));g.drawImage((p.dark?SPR.dark:SPR.smoke)[p.v||0],p.x-r,p.y-r,r*2,r*2)}
     else if(k==='dust'){const a=clamp(p.life/p.max,0,1),r=10*(1.6-a);g.globalAlpha=a*.6;g.drawImage(SPR.smoke[1],p.x-r,p.y-r,r*2,r*2)}}
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-out';g.drawImage(DMASK,bx,by,bw,bh,bx,by,bw,bh);g.globalCompositeOperation='source-over';
   ctx.drawImage(DL,bx,by,bw,bh,bx*2,by*2,bw*2,bh*2);
+}
+function bloodVapor(x,y,ux,uy,o,w){if(!S.blood||!w)return;
+  const q=S.fx===0?.35:S.fx===1?.7:1,cap=(S.fx===2?300:S.fx===1?180:90)*(bloomOK||S.fx<2?1:.6),thr=clamp(1-((G.ipN||0)-cap*.55)/(cap*.45),.1,1),pel=w.pel?1:0,auto=w.auto?1:0;
+  const pw=w.melee?1.15:w.c==='R'||w.c==='X'?2.1:w.c==='O'?1.15:w.c==='G'?.85:.75,S1=o.isZ?SPR.zvap:SPR.bvap,S2=o.isZ?SPR.zvapD:SPR.bvapD,A=Math.atan2(uy,ux),pl=[0,0,0,0];
+  const gs=()=>(Math.random()+Math.random()+Math.random())/1.5-1;
+  // exit jet: blown through the body along the shot, brakes hard, swells, sinks a little and thins out
+  const nJ=Math.round((5+5*pw)*q*thr*(pel?.35:1)*(auto?.8:1));
+  for(let i=0;i<nJ;i++){const core=Math.random()<.7,a=A+gs()*(core?.36:.95),v=(520+260*pw)*Math.pow(rnd(.3,1),.8)*(core?1:.6),L=rnd(1.05,2.15)*(.85+.15*pw);
+    G.pts.push({k:'ipuff',x:x+ux*4,y:y+uy*4,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(4.5,7),r0:rnd(2,4),r1:rnd(12,26)*(.75+.35*pw),r:3,gr:rnd(1.8,3.2),age:0,
+      life:L,max:L,al:rnd(.42,.68)*(core?1:.75),v:(Math.random()*4)|0,bs:Math.random()<.35?S2:S1,pl,g:rnd(20,45),tb:rnd(5,14),sw:rnd(0,7),dl:rnd(0,.04)+(core?0:.02)})}
+  // entry splash: a smaller puff kicked back toward the shooter
+  const nB=Math.round((2+2*pw)*q*thr*(pel?.3:1));
+  for(let i=0;i<nB;i++){const a=A+Math.PI+gs()*.9,v=rnd(120,380),L=rnd(.75,1.45);
+    G.pts.push({k:'ipuff',x:x-ux*3,y:y-uy*3,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(5,8),r0:2,r1:rnd(8,16)*(.8+.25*pw),r:2,gr:rnd(2,3.5),age:0,life:L,max:L,al:rnd(.32,.52),v:(Math.random()*4)|0,bs:S1,pl,g:rnd(15,35),tb:8,sw:rnd(0,7),dl:0})}
+  // a thin red haze that hangs and slowly sinks
+  const nH=Math.round((1+1.2*pw)*q*thr*(pel?.25:1));
+  for(let i=0;i<nH;i++){const a=A+rnd(-1.1,1.1),v=rnd(30,110),L=rnd(2.4,3.6);
+    G.pts.push({k:'ihaze',x:x+ux*6,y:y+uy*6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:2.4,r0:6,r1:rnd(26,46)*(.8+.25*pw),r:6,gr:rnd(.9,1.5),age:0,life:L,max:L,al:rnd(.14,.22),v:(Math.random()*4)|0,bs:S2,pl,g:8,tb:14,sw:rnd(0,7),dl:rnd(.03,.1)})}
 }
 function impactFX(x,y,nx,ny,ux,uy,w){
   if(nx*ux+ny*uy>0){nx=-nx;ny=-ny}                       // always the face the bullet hit
@@ -2587,7 +2612,7 @@ function drawEditor(){
 }
 
 // ================= menu wiring =================
-const LOBBY_KEYS=['score','crate','bot','ff'],ALL_KEYS=SET_DEF.map(d=>d[0]);
+const LOBBY_KEYS=['score','crate','bot','ff','lethal'],ALL_KEYS=SET_DEF.map(d=>d[0]);
 function renderSets(id,keys){$(id).innerHTML=SET_DEF.filter(d=>keys.includes(d[0])).map(([k,l,o])=>`<label class="f">${l}<select data-s="${k}">${o.map(v=>`<option value="${v[0]}"${v[0]==S[k]?' selected':''}>${v[1]}</option>`).join('')}</select></label>`).join('')}
 function buildMenu(){
   const devs=[['off','Off'],['touch','Touch screen'],['kb1','Keyboard 1'],['kb2','Keyboard 2'],['pad0','Gamepad 1'],['pad1','Gamepad 2'],['pad2','Gamepad 3'],['pad3','Gamepad 4'],['arc0','Arcade 1'],['arc1','Arcade 2'],['arc2','Arcade 3'],['arc3','Arcade 4'],['bot','Bot']];
