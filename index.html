@@ -390,6 +390,7 @@ html.touch .ov{touch-action:pan-y}
 .tzone.na{display:none}
 #tc:not(.on) .tzone{pointer-events:none}
 .tcc{z-index:1}.tbtn{z-index:2}
+.tstick.gone,.tstick.ap.gone,.tstick.ap.shown.gone{opacity:0!important;transition:opacity .32s ease!important}
 .tstick.ap{opacity:0;pointer-events:none;transform:scale(.72);transition:opacity .2s ease,transform .26s cubic-bezier(.34,1.56,.64,1)}
 .tstick.ap.hint{opacity:calc(var(--o,1)*var(--go)*.3);transform:scale(.92)}
 .tstick.ap.shown{opacity:calc(var(--o,1)*var(--go));transform:scale(1);pointer-events:auto;transition:opacity .12s ease,transform .26s cubic-bezier(.34,1.56,.64,1)}
@@ -418,7 +419,7 @@ html.touch .ov{touch-action:pan-y}
 <div id="tcPop" hidden>
   <div class="ph"><b id="tpN">Control</b><button id="tpX" aria-label="Close">✕</button></div>
   <label>Size <output id="tpSv">100%</output><input type="range" id="tpS" min="50" max="200" step="5"></label>
-  <label>Opacity <output id="tpOv">100%</output><input type="range" id="tpO" min="20" max="100" step="5"></label>
+  <label>Opacity <output id="tpOv">100%</output><input type="range" id="tpO" min="5" max="100" step="5"></label>
   <label class="tg"><input type="checkbox" id="tpOn"> Show this control</label>
   <label id="tpFlW">Stick style<select id="tpMode"><option value="2">Appears where you tap</option><option value="1">Always shown, jumps to your thumb</option><option value="0">Always shown, fixed</option></select></label>
   <div class="hint" id="tpH"></div>
@@ -538,7 +539,7 @@ function segSeg(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y){
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 // ================= settings =================
-const S=Object.assign({fx:2,scream:1,score:10,crate:12,blood:1,fade:0,hide:0,mirror:0,ff:0,bot:1,vol:0.8,lines:1,tAim:1,tAuto:1,tHap:1,tVib:1,tOp:1,cam:0},store.get('sa_settings',{}));
+const S=Object.assign({fx:2,scream:1,score:10,crate:12,blood:1,fade:0,hide:0,mirror:0,ff:0,bot:1,vol:0.8,lines:1,tAim:1,tAuto:1,tHap:1,tVib:1,tOp:1,tHide:1,tLine:0.05,cam:0},store.get('sa_settings',{}));
 const SET_DEF=[
   ['score','Score to win',[[5,'5'],[10,'10'],[20,'20'],[30,'30']]],
   ['crate','Weapon crate drop',[[7,'Every 7 s'],[12,'Every 12 s'],[20,'Every 20 s'],[0,'Off']]],
@@ -556,7 +557,9 @@ const SET_DEF=[
   ['tHap','Touch: vibrate on buttons and jumps',[[1,'On'],[0,'Off']]],
   ['tAim','Touch: aim assist',[[1,'Light'],[2,'Strong'],[0,'Off']]],
   ['tAuto','Touch: hold to keep firing pistols and rifles',[[1,'On'],[0,'Off (tap per shot)']]],
-  ['tOp','Touch: controls opacity',[[1,'100%'],[0.8,'80%'],[0.6,'60%'],[0.4,'40%']]]
+  ['tOp','Touch: controls opacity',[[1,'100%'],[0.8,'80%'],[0.6,'60%'],[0.4,'40%'],[0.2,'20%'],[0.1,'10%'],[0.05,'5%']]],
+  ['tHide','Touch: sticks while you control them',[[1,'Hide after 1 s'],[2,'Hide at once'],[0,'Always show']]],
+  ['tLine','Touch: aim line',[[0.05,'5%'],[0.1,'10%'],[0.2,'20%'],[0.35,'35%'],[0,'Off']]]
 ];
 
 // ================= audio =================
@@ -2502,6 +2505,7 @@ function render(){
     for(const r of G.rag)drawRag(r);
     for(const c of G.chars)if(c.alive&&c.isZ)drawChar(c);
     for(const c of G.chars)if(c.alive&&!c.isZ)drawChar(c);
+    drawAimLine();
     if(G.range)drawDummyTags();if(G.showHit)drawHitboxes();
     drawPts();drawTracers();drawShock();drawFocus(G.paused?0:1/60);
     applyBloom();
@@ -2726,7 +2730,8 @@ function bindTc(src,id,stickEl){const el=stickEl||src,d=TC_DEF[id];let pid=null;
   const up=e=>{if(TCE.on){if(!stickEl)tcEdUp(e,el,id);return}if(e.pointerId!==pid)return;pid=null;if(d.t==='stick')stickEnd(el,id);else btnUp(el,id)};
   src.addEventListener('pointerup',up);src.addEventListener('pointercancel',up);src.addEventListener('lostpointercapture',e=>{if(e.target===src)up(e)});   // a child handing its implicit touch capture to the control is not a release
   const rel=()=>{if(pid===null)return;pid=null;if(d.t==='stick')stickEnd(el,id);else btnUp(el,id)};if(stickEl)src._release=rel;else el._release=rel}
-function stickStart(el,id,e,fromZone){const c=TCL.c[id];
+function tcHideSoon(el,id){clearTimeout(el._hide);el.classList.remove('gone');if(!S.tHide||TCE.on||NET.role==='pad')return;el._hide=setTimeout(()=>{if(SK[id])el.classList.add('gone')},S.tHide===2?140:1000)}
+function stickStart(el,id,e,fromZone){const c=TCL.c[id];tcHideSoon(el,id);
   if(c.ap){clearTimeout(el._home);const D=el._D||el.offsetWidth,q=tcIn.getBoundingClientRect(),x=clamp(e.clientX-q.left,D/2+4,q.width-D/2-4),y=clamp(e.clientY-q.top,D/2+4,q.height-D/2-4);
     el.style.left=(x-D/2)+'px';el.style.top=(y-D/2)+'px';el.classList.add('shown');el.classList.remove('hint');
     SK[id]={cx:x+q.left,cy:y+q.top,R:D*.4,max:0};el.classList.add('act');buzz(6);if(id==='aim'){TOUCH.fire=true;el.classList.add('fire')}stickMove(el,id,e);return}
@@ -2738,7 +2743,11 @@ function stickStart(el,id,e,fromZone){const c=TCL.c[id];
 function stickMove(el,id,e){const k=SK[id];if(!k)return;const dx=e.clientX-k.cx,dy=e.clientY-k.cy,L=Math.hypot(dx,dy),m=Math.min(1,L/k.R),vx=L?dx/L*m:0,vy=L?dy/L*m:0;k.max=Math.max(k.max,m);
   el.querySelector('.tk').style.transform=`translate(${vx*k.R}px,${vy*k.R}px) rotateX(${-vy*24}deg) rotateY(${vx*24}deg) scale(1.06)`;
   if(id==='move')moveStick(vx,vy,el);else aimStick(vx,vy,m)}
-function stickEnd(el,id){const k=SK[id];if(!k)return;delete SK[id];el.classList.remove('act','u','d','l','r');if(TCL.c[id].ap){clearTimeout(el._home);el._home=setTimeout(()=>{if(SK[id])return;el.classList.remove('shown');el._home=setTimeout(()=>{if(!SK[id])tcLayout()},260)},1000)}   // stays 1 s, then fades so the game is clearel.querySelector('.tk').style.transform='';el.querySelector('.tb').style.transform='';
+function stickEnd(el,id){const k=SK[id];if(!k)return;delete SK[id];el.classList.remove('act','u','d','l','r');const gone=el.classList.contains('gone');clearTimeout(el._hide);
+  if(TCL.c[id].ap){clearTimeout(el._home);if(gone){el.classList.remove('shown');el._home=setTimeout(()=>{if(SK[id])return;el.classList.remove('gone');tcLayout()},360)}
+    else el._home=setTimeout(()=>{if(SK[id])return;el.classList.remove('shown');el._home=setTimeout(()=>{if(!SK[id])tcLayout()},260)},1000)} // a shown stick stays 1 s, then fades so the game is clear
+  else el.classList.remove('gone');
+  el.querySelector('.tk').style.transform='';el.querySelector('.tb').style.transform='';
   if(id==='move')moveStick(0,0,el);else{TOUCH.fire=false;TOUCH.aimOn=false;TOUCH.aimHold=k.max>.2?.8:0;el.classList.remove('fire')}}
 function moveStick(vx,vy,el){const dz=.16,x=Math.abs(vx)<dz?0:(vx-Math.sign(vx)*dz)/(1-dz);TOUCH.mx=clamp(x*1.15,-1,1);
   const up=vy<-.5,dn=vy>.55;
@@ -2856,16 +2865,25 @@ async function goFull(){auInit();const d=document.documentElement,rq=d.requestFu
 
 // ================= follow camera (keeps your player in the middle of the screen) =================
 const CAM={x:0,y:0,z:1,init:0};var LBK=1;
-function camTarget(){return G.chars.find(c=>c.dev==='touch'&&!c.dummy)||G.chars.find(c=>!c.dummy&&c.dev&&c.dev!=='bot'&&!c.isZ)}
+function camTarget(){return G.chars.find(c=>c.netLocal)||G.chars.find(c=>c.dev==='touch'&&!c.dummy)||G.chars.find(c=>!c.dummy&&c.dev&&c.dev!=='bot'&&c.dev!=='puppet'&&!isNetDev(c.dev)&&!c.isZ)}
 function camTick(dt){
-  if(screen!=='game'){CAM.x=CAM.y=0;CAM.z=1;CAM.init=0;LBK=UIK;return}
+  if(screen!=='game'){CAM.x=CAM.y=0;CAM.z=1;CAM.init=0;CAM.fx=undefined;CAM.who=null;LBK=UIK;return}
   const m=S.cam>0?camTarget():null,tz=m?(S.cam===2?1.9:1.5):1;
   CAM.z+=(tz-CAM.z)*(1-Math.exp(-dt*4));if(Math.abs(CAM.z-tz)<.002)CAM.z=tz;
-  const vw=W/CAM.z,vh=H/CAM.z;let tx=W/2,ty=H/2;
-  if(m){const k=m.ctrl||{},f=k.fireHeld&&m.alive;tx=m.x+clamp(m.vx*.22,-170,170)+(f?Math.cos(k.aim)*130:0);ty=m.y-62+(f?Math.sin(k.aim)*80:0)}
-  const cx=clamp(tx-vw/2,0,W-vw),cy=clamp(ty-vh/2,0,H-vh);
-  if(!CAM.init){CAM.x=cx;CAM.y=cy;CAM.init=1}else{const a=1-Math.exp(-dt*6.5);CAM.x+=(cx-CAM.x)*a;CAM.y+=(cy-CAM.y)*a}
-  CAM.x=clamp(CAM.x,0,W-vw);CAM.y=clamp(CAM.y,0,H-vh);LBK=clamp(UIK/CAM.z,1,2.1)}
+  const vw=W/CAM.z,vh=H/CAM.z;
+  if(m){// locked: the fighter's body stays dead centre; after a respawn the view sweeps over quickly, then locks again
+    if(m.alive||CAM.fx===undefined){CAM.fx=m.x;CAM.fy=m.y-46*(m.sc||1)}
+    const cx=CAM.fx-vw/2,cy=CAM.fy-vh/2,d=Math.hypot(cx-CAM.x,cy-CAM.y);
+    if(!CAM.init||CAM.who!==m){CAM.x=cx;CAM.y=cy;CAM.init=1;CAM.who=m;CAM.pan=0}
+    else if(CAM.pan||d>260/CAM.z){CAM.pan=1;const a=1-Math.exp(-dt*11);CAM.x+=(cx-CAM.x)*a;CAM.y+=(cy-CAM.y)*a;if(d<3)CAM.pan=0}
+    else{CAM.x=cx;CAM.y=cy}}
+  else{CAM.fx=undefined;CAM.who=null;const a=1-Math.exp(-dt*6.5),cx=clamp(W/2-vw/2,0,W-vw),cy=clamp(H/2-vh/2,0,H-vh);if(!CAM.init){CAM.x=cx;CAM.y=cy;CAM.init=1}else{CAM.x+=(cx-CAM.x)*a;CAM.y+=(cy-CAM.y)*a}}
+  LBK=clamp(UIK/CAM.z,1,2.1)}
+function drawAimLine(){if(!S.tLine)return;
+  for(const c of G.chars){if(!c.alive||c.dummy||c.dev!=='touch'||c.gacha)continue;const J=c.J;if(!J||!J.mz)continue;const w=wepOf(c);if(w.melee)continue;
+    const ox=J.mz.x,oy=J.mz.y,a=c.aim,dx=Math.cos(a)*1500,dy=Math.sin(a)*1500,t=rayTerrain(ox,oy,dx,dy)[0],ex=ox+dx*t,ey=oy+dy*t,col=w.c==='X'?'#7ff6ff':TC[w.c]||'#fff';
+    ctx.save();ctx.lineCap='round';ctx.globalAlpha=S.tLine;ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();
+    if(t<1){ctx.globalAlpha=Math.min(1,S.tLine*2.5);ctx.fillStyle=col;ctx.beginPath();ctx.arc(ex,ey,3.2,0,7);ctx.fill()}ctx.restore()}}
 function camApply(){ctx.setTransform(CAM.z,0,0,CAM.z,((G.shx||0)-CAM.x)*CAM.z,((G.shy||0)-CAM.y)*CAM.z)}
 // arrows at the screen edge for fighters you cannot see while zoomed in
 function drawOffscreen(){if(CAM.z<1.05||screen!=='game')return;const me0=camTarget(),vw=W/CAM.z,vh=H/CAM.z,ccx=CAM.x+vw/2,ccy=CAM.y+vh/2;let n=0;ctx.save();
@@ -2906,12 +2924,13 @@ async function netInit(){
   D.onValue(D.ref(NET.db,'.info/connected'),s=>{const on=!!s.val();if(NET.connected&&!on&&NET.role)netMsg('Connection lost. Reconnecting…',5000);NET.connected=on});
   return D}
 function netErr(e){const m=String(e&&(e.code||e.message)||e);
-  if(m==='setup')return'Online play is not switched on yet: the Firebase web API key is missing from firebase-config.js.';
+  const home=/\.github\.io$|^localhost$|^127\./.test(location.hostname);
+  if(m==='setup')return home?'Online play is not switched on yet: the Firebase web API key is missing from firebase-config.js.':'Online play runs from the game\'s web page: lordaudiez.github.io/stick-arena';
   if(m==='noroom')return'No room with that code. Check the code with the host.';
   if(/api-key|invalid-api-key/i.test(m))return'The Firebase API key in firebase-config.js is not valid.';
   if(/admin-restricted|operation-not-allowed/i.test(m))return'Anonymous sign-in is turned off in the Firebase console.';
   if(/PERMISSION_DENIED|permission/i.test(m))return'The online service refused this. Try a new room code.';
-  if(/import|fetch|network|dynamically/i.test(m))return'Could not reach the online service. Check the internet connection, or open the game from its GitHub page.';
+  if(/import|fetch|network|dynamically/i.test(m))return home?'Could not reach the online service. Check the internet connection and try again.':'Online play runs from the game\'s web page: lordaudiez.github.io/stick-arena';
   return'Online error: '+m}
 const R=p=>NET.D.ref(NET.db,'rooms/'+NET.code+(p?'/'+p:''));
 function netOff(){for(const u of NET.unsub)try{u()}catch(e){}NET.unsub=[]}
@@ -3025,14 +3044,14 @@ async function netJoin(code,kind){
   const D=await netInit();code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(NET.role==='host')await netCloseRoom();else if(NET.role)await netLeave(true);
   const m=await D.get(D.ref(NET.db,'rooms/'+code+'/meta'));if(!m.exists())throw new Error('noroom');
-  netOff();NET.code=code;NET.role=kind==='pad'?'pad':'client';NET.meta=m.val();NET.curSeq=-1;NET.padSt=null;NET.st=null;NET.stNew=false;
+  netOff();NET.code=code;NET.role=kind==='pad'?'pad':'client';NET.stAt=0;NET.stall=false;NET.meta=m.val();NET.curSeq=-1;NET.padSt=null;NET.st=null;NET.stNew=false;
   NET.rc=NET.wc=NET.lc=NET.fc=NET.jc=0;NET.lastIn='';NET.claims=[];NET.claimId=0;NET.offs=[];
   await D.set(R('players/'+NET.uid),{n:NET.name||'Guest',c:NET.myCol,k:NET.role==='pad'?'pad':'play',t:D.serverTimestamp()});
   D.onDisconnect(R('players/'+NET.uid)).remove();D.onDisconnect(R('in/'+NET.uid)).remove();
   NET.unsub.push(D.onValue(R('meta'),s=>netOnMeta(s.val())));
   NET.unsub.push(D.onValue(R('players'),s=>{NET.players=s.val()||{};netWaitRender()}));
   if(NET.role==='pad')NET.unsub.push(D.onValue(R('pad/'+NET.uid),s=>netOnPad(s.val())));
-  else NET.unsub.push(D.onValue(R('st'),s=>{const v=s.val();if(!v)return;try{const st=typeof v==='string'?JSON.parse(v):v;if(st.s)for(const id in st.s)NET.cs[id]=st.s[id];NET.st=st;NET.stNew=true}catch(e){}}));
+  else NET.unsub.push(D.onValue(R('st'),s=>{const v=s.val();if(!v)return;try{const st=typeof v==='string'?JSON.parse(v):v;if(st.s)for(const id in st.s)NET.cs[id]=st.s[id];NET.st=st;NET.stNew=true;NET.stAt=performance.now()}catch(e){}}));
   ov('menu',false);
   if(NET.role==='pad')netPadShow();else if(!(NET.meta&&NET.meta.st==='play'))netWaitShow();
   netBadge()}
@@ -3141,7 +3160,10 @@ function netTick(dt){
   else{
     if(NET.role==='pad')netEdges();
     if(now-NET.sendT>=50){NET.sendT=now;netSendInput()}
-    if(NET.role==='client'&&screen==='game'){if(NET.stNew){NET.stNew=false;netApply(NET.st)}netCorrect(dt)}}}
+    if(NET.role==='client'&&screen==='game'){if(NET.stNew){NET.stNew=false;netApply(NET.st)}netCorrect(dt);
+      const stall=!G.over&&!NET.netPause&&now-(NET.stAt||now)>2500;if(stall&&!NET.stall)netMsg('Waiting for the host… their game is not running right now',4000);NET.stall=stall}}}
+// a hidden host tab stops drawing frames, so it tells everyone the match is on hold
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&NET.role==='host'&&screen==='game'&&!G.range&&NET.D){try{const o=JSON.parse(netSnap());o.p=1;NET.D.set(R('st'),JSON.stringify(o)).catch(()=>{})}catch(e){}}});
 
 // ---------------- phone as controller ----------------
 function netPadShow(){document.documentElement.classList.add('padmode');$('netPad').classList.add('on');screen='pad';tcLayout();netPadRender()}
@@ -3224,7 +3246,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 buildMenu();loadPreview();go(new URLSearchParams(location.search).get('room')?'online':'main');requestAnimationFrame(frame);
-window.__G=G;window.__NET=NET;window.__AU=AU;window.__fx=()=>({bloomOK,slowT});window.__fxForce=v=>{bloomOK=v;slowT=-1e9};window.__tc={TOUCH,TCL,TCS,open:()=>tcEditOpen(),close:()=>tcEditClose()};window.__start=(m)=>{if(m==='range'){startRange();return}selMode=m||selMode;startMatch(findMap(selMap),null)};
+window.__G=G;window.__CAM=CAM;window.__NET=NET;window.__AU=AU;window.__fx=()=>({bloomOK,slowT});window.__fxForce=v=>{bloomOK=v;slowT=-1e9};window.__tc={TOUCH,TCL,TCS,open:()=>tcEditOpen(),close:()=>tcEditClose()};window.__start=(m)=>{if(m==='range'){startRange();return}selMode=m||selMode;startMatch(findMap(selMap),null)};
 }
 </script>
 </body></html>
