@@ -11,6 +11,31 @@ A neon stickman arcade shooter made for projecting on a wall. The background is 
 - Shooting range with a developer panel
 - Map editor with saved templates
 
+## Gun-fu
+
+- Shoot when you are right next to an enemy to take them down instead. The move depends on the situation: a grab and point-blank shot, an execution from behind, a knee strike, a shoulder throw, a leg sweep, a push kick or a stomp on zombies, a pistol whip when the gun is empty, or a dash cut with a blade.
+- Control comes back the moment the hit lands. Shoot next to the next enemy to lunge straight into another takedown and build a combo.
+- A roll or a jump before the hit lands cancels the move, so you are never locked in.
+- You can shoot while rolling, sliding and flipping, and the gun stays on target.
+- Kills while rolling, flipping, sliding or in the air, and kill streaks, get a style call.
+- Settings › Action: **Gun-fu takedowns**, **Slow motion on kills** and **Cinematic camera** can each be switched off. Settings › Match › **Damage** set to *Deadly* means one head hit, two body hits or three limb hits kill.
+
+## Settings
+
+Open **Settings** from the main menu, or press ⚙ at the top right during a match. Settings are split into sections so each screen stays short:
+
+| Section | What it covers |
+|---|---|
+| Match | score to win, weapon crates, damage, bot skill, friendly fire |
+| Action | gun-fu takedowns, slow motion on kills, cinematic camera |
+| Blood | amount of blood, blood left on walls, clearing the wall |
+| Screen | camera, effects quality, front or rear projection, map lines |
+| Sound | volume, human screams |
+| Touch | layout editor, aim assist, hold to fire, hiding the sticks, opacity, aim line, vibration |
+| Help | controls for every device and the tracer colours (main menu only) |
+
+On/off settings are switches, and settings with a few choices are rows of buttons. Each setting has a one-line explanation under its name. The game remembers the last section you opened.
+
 ## Controls
 
 | Device | Move | Jump | Crouch / slide | Shoot | Reload | Swap | Roll |
@@ -30,6 +55,8 @@ Choose **Play online** from the main menu.
    - **Play on this screen**: they watch the match on their own device.
    - **Use as controller**: their phone becomes a gamepad for the host's screen. On Android it vibrates on every shot.
 3. The host presses **Start**. Friends can also join while a match is running.
+
+Friends on a computer move with WASD or the arrow keys, aim with the mouse, or use a gamepad. The host's match keeps running when its browser tab is in the background, and in an online room the host's match rules are used.
 
 The host's browser runs the match. Guests send their controls, and the host sends the match state back about 15 times a second. Online play uses Firebase Realtime Database on the free Spark plan, with anonymous sign-in.
 
