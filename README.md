@@ -20,6 +20,14 @@ A neon stickman arcade shooter made for projecting on a wall. The background is 
 - Kills while rolling, flipping, sliding or in the air, and kill streaks, get a style call.
 - Settings › Action: **Gun-fu takedowns**, **Slow motion on kills** and **Cinematic camera** can each be switched off. Settings › Match › **Damage** set to *Deadly* means one head hit, two body hits or three limb hits kill.
 
+## Bullet impacts
+
+Bullet hits use ImpactFX. Each hit throws dust, grit, sparks and a short flash off the surface it hits, and no two hits look the same. Hits on a body throw blood mist along the bullet's path.
+
+- **Surface:** each map has one. Arena Classic, Turbine Towers and Blank Wall are concrete. Slide Valley and the shooting range are dirt. Ice slopes throw snow powder, and bounce pads throw sparks. In the map editor, **Surface** sets your own map to concrete, dirt, sand, wood, grass or metal.
+- **Weapon:** pistols give a small puff, rifles and machine guns a bigger jet, shotguns a spray of small hits. The Barrett, the M2 and the Gatling give a small blast with chunks.
+- **Settings:** Screen › Effects quality sets how big and how many (Ultra is the full effect, Low is light enough for phones). Blood › Blood turns the blood mist off, or makes it heavier on Extreme.
+
 ## Settings
 
 Open **Settings** from the main menu, or press ⚙ at the top right during a match. Settings are split into sections so each screen stays short:
@@ -29,7 +37,7 @@ Open **Settings** from the main menu, or press ⚙ at the top right during a mat
 | Match | score to win, weapon crates, damage, bot skill, friendly fire |
 | Action | gun-fu takedowns, slow motion on kills, cinematic camera |
 | Blood | amount of blood, blood left on walls, clearing the wall |
-| Screen | camera, effects quality, front or rear projection, map lines |
+| Screen | camera, effects quality (also how big bullet hits are), front or rear projection, map lines |
 | Sound | volume, human screams |
 | Touch | layout editor, aim assist, hold to fire, hiding the sticks, opacity, aim line, vibration |
 | Help | controls for every device and the tracer colours (main menu only) |

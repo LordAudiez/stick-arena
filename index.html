@@ -283,7 +283,7 @@ kbd{background:#222;border-radius:4px;padding:1px 6px;font:600 13px Inter;color:
   <span id="tools" class="row"></span><span class="sep"></span>
   <select id="fanDir" title="Turbine direction (R)"><option value="up">Fan ↑</option><option value="right">Fan →</option><option value="left">Fan ←</option><option value="down">Fan ↓</option></select>
   <label class="note">Power <input id="fanPw" type="range" min="1800" max="5200" value="3300" style="min-height:0;padding:0;width:90px"></label>
-  <label class="note"><input id="snap" type="checkbox" style="min-height:0"> Snap</label>
+  <label class="note"><input id="snap" type="checkbox" style="min-height:0"> Snap</label><label class="note" title="What the ground is made of: it changes the dust and pieces bullets throw up">Surface <select id="eMat" style="min-height:0"><option value="concrete">Concrete</option><option value="dirt">Dirt</option><option value="sand">Sand</option><option value="wood">Wood</option><option value="grass">Grass</option><option value="metal">Metal</option></select></label>
   <button id="eUndo">Undo</button><button id="eClear">Clear</button><span class="sep"></span>
   <input id="eName" placeholder="Template name" style="width:150px"><button id="eSave">Save template</button>
   <select id="eLoad"></select><button id="eLoadB">Load</button><button id="eDel">Delete</button>
@@ -583,6 +583,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 const W=1920,H=1080;
 const cv=document.getElementById('cv');let ctx=cv.getContext('2d');
 const decal=document.createElement('canvas');decal.width=W;decal.height=H;const dctx=decal.getContext('2d');
+let IFX=null;   // bullet impacts (ImpactFX, set up with the other effects)
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,rnd=(a,b)=>a+Math.random()*(b-a),sgn=v=>v<0?-1:1;
 const approach=(v,t,d)=>v<t?Math.min(v+d,t):Math.max(v-d,t);
@@ -718,30 +719,30 @@ const mkItem=id=>({id,mag:WP[id].mag||0,res:Infinity}); // every weapon has unli
 
 // ================= maps =================
 const PRESETS=[
- {name:'Arena Classic',builtin:1,shapes:[
+ {name:'Arena Classic',builtin:1,mat:'concrete',shapes:[
   {t:'ground',p:[[0,930],[260,930],[380,980],[640,980],[760,930],[1160,930],[1280,980],[1540,980],[1660,930],[1920,930]]},
   {t:'oneway',p:[[230,760],[560,760]]},{t:'oneway',p:[[1360,760],[1690,760]]},{t:'oneway',p:[[780,600],[1140,600]]},
   {t:'ground',p:[[120,480],[420,480]]},{t:'ground',p:[[1500,480],[1800,480]]},{t:'oneway',p:[[820,330],[1100,330]]},
   {t:'bounce',p:[[30,926],[130,926]]},{t:'bounce',p:[[1790,926],[1890,926]]},{t:'block',x:900,y:860,w:120,h:70},{t:'wall',p:[[700,620],[700,780]]},{t:'wall',p:[[1220,620],[1220,780]]}],
   fans:[{x:440,y:620,w:120,h:358,dir:'up',pw:3300},{x:1360,y:620,w:120,h:358,dir:'up',pw:3300}],
   spawns:[[300,900],[1620,900],[400,720],[1520,720],[960,560],[960,840]],zspawns:[[40,880],[1880,880],[270,440],[1650,440]]},
- {name:'Turbine Towers',builtin:1,shapes:[
+ {name:'Turbine Towers',builtin:1,mat:'concrete',shapes:[
   {t:'ground',p:[[0,880],[500,880]]},{t:'ground',p:[[760,880],[1160,880]]},{t:'ground',p:[[1420,880],[1920,880]]},
   {t:'block',x:80,y:620,w:150,h:260},{t:'block',x:1690,y:620,w:150,h:260},
   {t:'oneway',p:[[540,520],[720,520]]},{t:'oneway',p:[[1200,520],[1380,520]]},{t:'oneway',p:[[860,650],[1060,650]]},
   {t:'ground',p:[[820,330],[1100,330]]},{t:'oneway',p:[[300,400],[480,400]]},{t:'oneway',p:[[1440,400],[1620,400]]}],
   fans:[{x:520,y:560,w:220,h:520,dir:'up',pw:3500},{x:1180,y:560,w:220,h:520,dir:'up',pw:3500},{x:240,y:230,w:300,h:120,dir:'right',pw:2600},{x:1380,y:230,w:300,h:120,dir:'left',pw:2600}],
   spawns:[[150,600],[1765,600],[960,850],[960,620],[400,850],[1560,850]],zspawns:[[30,850],[1890,850]]},
- {name:'Slide Valley',builtin:1,shapes:[
+ {name:'Slide Valley',builtin:1,mat:'dirt',shapes:[
   {t:'ground',p:[[0,420],[180,430]]},{t:'ice',p:[[180,430],[480,600],[800,830]]},{t:'ground',p:[[800,830],[1120,830]]},
   {t:'ice',p:[[1120,830],[1440,600],[1740,430]]},{t:'ground',p:[[1740,430],[1920,420]]},
   {t:'oneway',p:[[820,600],[1100,600]]},{t:'ground',p:[[860,360],[1060,360]]},{t:'bounce',p:[[930,826],[990,826]]},
   {t:'oneway',p:[[60,220],[300,220]]},{t:'oneway',p:[[1620,220],[1860,220]]}],
   fans:[{x:120,y:240,w:120,h:175,dir:'up',pw:2900},{x:1680,y:240,w:120,h:175,dir:'up',pw:2900}],
   spawns:[[90,380],[1830,380],[960,800],[960,320],[700,560],[1220,560]],zspawns:[[30,380],[1890,380]]},
- {name:'Blank Wall (draw your own)',builtin:1,shapes:[{t:'ground',p:[[0,1000],[1920,1000]]}],fans:[],spawns:[],zspawns:[]}
+ {name:'Blank Wall (draw your own)',builtin:1,mat:'concrete',shapes:[{t:'ground',p:[[0,1000],[1920,1000]]}],fans:[],spawns:[],zspawns:[]}
 ];
-const RANGE_MAP={name:'Shooting Range',builtin:1,range:1,shapes:[
+const RANGE_MAP={name:'Shooting Range',builtin:1,range:1,mat:'dirt',shapes:[
   {t:'ground',p:[[0,960],[1920,960]]},
   {t:'block',x:250,y:905,w:40,h:55},{t:'block',x:400,y:870,w:120,h:90},
   {t:'ice',p:[[560,958],[800,840]]},{t:'ground',p:[[800,840],[900,840]]},
@@ -761,13 +762,14 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 let segs=[],grid=new Map(),qid=0,curMap=null;
 const GS=128;
 function buildTerrain(m){
-  segs=[];
+  segs=[];if(IFX)IFX.clear();
   const add=(x1,y1,x2,y2,t)=>{const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy);if(l<0.5)return;let nx=dy/l,ny=-dx/l;if(t==='oneway'||t==='bounce'){if(ny>0){nx=-nx;ny=-ny}}segs.push({x1,y1,x2,y2,t,nx,ny,q:0})};
   for(const s of m.shapes){
     if(s.t==='wall'){const[a,b]=s.p;const T=7;add(a[0]-T,a[1],b[0]-T,b[1],'ground');add(b[0]+T,b[1],a[0]+T,a[1],'ground');add(a[0]-T,Math.min(a[1],b[1]),a[0]+T,Math.min(a[1],b[1]),'ground');add(a[0]+T,Math.max(a[1],b[1]),a[0]-T,Math.max(a[1],b[1]),'ground');continue}
     if(s.t==='block'){const{x,y,w,h}=s;add(x,y,x+w,y,'ground');add(x+w,y,x+w,y+h,'ground');add(x+w,y+h,x,y+h,'ground');add(x,y+h,x,y,'ground')}
     else for(let i=0;i<s.p.length-1;i++)add(s.p[i][0],s.p[i][1],s.p[i+1][0],s.p[i+1][1],s.t);
   }
+  if(IFX)IFX.warm([m.mat||'concrete',...new Set(segs.map(s=>IFX_SURF[s.t]).filter(Boolean))]);
   grid=new Map();
   segs.forEach(s=>{const x0=Math.floor((Math.min(s.x1,s.x2)-24)/GS),x1=Math.floor((Math.max(s.x1,s.x2)+24)/GS),y0=Math.floor((Math.min(s.y1,s.y2)-24)/GS),y1=Math.floor((Math.max(s.y1,s.y2)+24)/GS);
     for(let gx=x0;gx<=x1;gx++)for(let gy=y0;gy<=y1;gy++){const k=(gx+60)*1000+(gy+60);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(s)}});
@@ -1639,7 +1641,7 @@ function hitscan(c,w,ox,oy,a){
   ragHit(ox,oy,ox+dx*end,oy+dy*end,w,ux,uy);
   const ex=ox+dx*end,ey=oy+dy*end;
   G.trc.push({x1:ox,y1:oy,x2:ex,y2:ey,col:TC[w.c],t:0,life:w.c==='X'?.4:w.c==='R'?.2:.12,wd:w.c==='X'?7:w.c==='R'?4:w.c==='O'?2.6:2,len:Math.hypot(ex-ox,ey-oy)});
-  if(end===tEnd&&hs){impactFX(ex,ey,hs.nx,hs.ny,ux,uy,w);if(Math.random()<.25)sfxR('hitg',3,.22,1,ex)}
+  if(end===tEnd&&hs){impactFX(ex,ey,hs.nx,hs.ny,ux,uy,w,hs);if(Math.random()<.25)sfxR('hitg',3,.22,1,ex)}
   if(w.c==='R'&&Math.random()<.5)sfxR('whip',4,.3,1,(ox+ex)/2);
 }
 function ragHit(x1,y1,x2,y2,w,ux,uy){
@@ -1689,7 +1691,7 @@ function damage(o,dmg,part,ux,uy,w,att,hx,hy,opt={}){
    o.stun=Math.max(o.stun||0,Math.min(key[0]==='l'?.7:.45,amt/60*vel))}
   const bc=bloodCol(o),big=w.sv>=5;
   if(S.fx>=1)G.pts.push({k:'hitfx',x:hx,y:hy,a:Math.atan2(uy,ux),life:.09,max:.09,sz:big?2:1});
-  bloodVapor(hx,hy,ux,uy,o,w);
+  bloodVapor(hx,hy,ux,uy,o,w,opt.thru);
   if(S.blood)for(let i=0;i<(big?3:1);i++)G.pts.push({k:'mist',z:o.isZ,x:hx,y:hy,vx:ux*rnd(60,220)+rnd(-30,30),vy:uy*rnd(60,220)-rnd(0,40),life:rnd(.35,.6),max:.6,sz:rnd(10,18)*(big?1.6:1)});
   blood(hx,hy,ux,uy,clamp(amt*.32,3,big?34:22),bc,big?1.7:1,big?.55:.4,big?.35:.7);
   if(big&&opt.thru){ // .50 through-body: long streaks splashed onto the wall behind
@@ -1725,6 +1727,364 @@ function sever(o,limb,lvl,ux,uy){
   blood(pts[0].x,pts[0].y,ux,uy,26,bc,1.2,.5,1.2);
   sfxR('splat',4,.6,1,o.x);
 }
+// ================= ImpactFX: bullet impacts (dust, grit, sparks, blood mist) =================
+/* From LastLine_ImpactFX, fitted to this game:
+   - pieces and sparks bounce on the real terrain (collide hook) instead of one flat ground line
+   - dust keeps out of the face it came off and rolls along it; it is drawn on the half-resolution dust layer,
+     where the solid terrain is cut out of it
+   - each dust colour is tinted once and the tints are capped (the original made a new 768 px sheet for nearly every hit:
+     about 960 MB after 200 hits); the per-hit tone now changes the alpha instead of the colour
+   - dust sprites stay nearly upright and mirror sideways, so their light from above stays on top
+   - drawn through whatever camera transform the canvas has, so no setView is needed
+   - in-place lists and cached colour strings (no new arrays or strings every frame)
+   - intensity, amount and caps follow Effects quality */
+class ImpactFX {
+  constructor(o = {}) {
+    this.H = o.figureHeight || 82;            // px of a standing figure
+    this.U = this.H / 81.8;                   // px of one reference unit
+    this.intensity = o.intensity ?? 2.2;      // 0..3
+    this.amount = o.amount ?? 1;              // count multiplier (lower on slow devices)
+    this.maxParts = o.maxParticles || 3500; this.frameBudget = o.frameBudget || 500; this._made = 0; this._thin = 1;
+    this.collide = o.collide || null;         // (p, oldX, oldY, rest) -> [nx, ny] after bouncing p off the terrain, or null
+    this.floorY = o.floorY ?? Infinity;       // anything that falls below this is gone
+    this.puffs = []; this.pieces = []; this.sparks = []; this.glows = [];
+    this.shake = 0; this.t = 0;
+    let s = (o.seed ?? (Math.random() * 2 ** 32)) >>> 0;
+    this.rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    this._S = o.atlasSize || 48; this._atlas = null; this._tints = new Map(); this._maxTints = o.maxTints || 28; this._glow = null;
+  }
+
+  // ---- the dust sprites: 8 puffs x 8 frames, made the first time they are needed, lit from above ----
+  static _makeAtlas(rnd, S) {
+    const F = 8, kinds = ['billow', 'billow', 'billow', 'powder', 'powder', 'streak', 'streak', 'haze'];
+    const cv = document.createElement('canvas'); cv.width = S * F; cv.height = S * kinds.length; const g = cv.getContext('2d');
+    const blob = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(.55, `rgba(${col},${a * .8})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+    kinds.forEach((kind, k) => {
+      const lobes = [], holes = [];
+      const n = kind == 'billow' ? 11 + (rnd() * 4 | 0) : kind == 'powder' ? 22 : kind == 'streak' ? 12 : 7;
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, d = Math.sqrt(rnd());
+        let x = Math.cos(a) * d * .26, y = Math.sin(a) * d * .26, r = .15 + rnd() * .13, al = .55 + rnd() * .3;
+        if (kind == 'powder') { x *= 1.25; y *= 1.25; r = .07 + rnd() * .08; al = .3 + rnd() * .25; }
+        if (kind == 'streak') { x = (i / (n - 1) - .5) * .62; y = (rnd() - .5) * .1 * (1 + i / n); r = .07 + .1 * (i / n) + rnd() * .04; al = .5 + rnd() * .3; }
+        if (kind == 'haze') { y *= .45; r = .2 + rnd() * .1; al = .28 + rnd() * .14; }
+        lobes.push({ x, y, r, al, ph: rnd() * 6.283, dx: (rnd() - .5) * .08, dy: (rnd() - .5) * .08 });
+      }
+      for (let i = 0; i < 30; i++) holes.push({ x: (rnd() - .5) * .7, y: (rnd() - .5) * .7 * (kind == 'haze' ? .5 : 1), r: .04 + rnd() * .08 });
+      for (let f = 0; f < F; f++) {
+        const t = f / (F - 1), e = .6 + .4 * (1 - (1 - t) * (1 - t)), ox = f * S + S / 2, oy = k * S + S / 2;
+        g.save(); g.beginPath(); g.rect(f * S, k * S, S, S); g.clip();
+        const P = lobes.map(l => ({ x: ox + (l.x * e + l.dx * t + Math.sin(l.ph + t * 3) * .015) * S, y: oy + (l.y * e + l.dy * t + Math.cos(l.ph + t * 2.3) * .015) * S, r: l.r * (.72 + .42 * t) * S, al: l.al }));
+        g.globalCompositeOperation = 'source-over'; for (const p of P) blob(p.x, p.y, p.r, '150,150,150', p.al);
+        g.globalCompositeOperation = 'source-atop';
+        for (const p of P) blob(p.x + p.r * .18, p.y + p.r * .34, p.r * .85, '58,58,58', .34);       // the shaded underside of each lobe
+        for (const p of P) blob(p.x - p.r * .2, p.y - p.r * .32, p.r * .72, '255,255,255', .6);      // its lit top
+        g.globalCompositeOperation = 'destination-out';                                              // it breaks up as it thins
+        const nh = Math.floor(Math.pow(t, 1.4) * holes.length);
+        for (let i = 0; i < nh; i++) blob(ox + holes[i].x * S, oy + holes[i].y * S, holes[i].r * S * (.6 + t), '0,0,0', .55 * t + .15);
+        g.restore();
+      }
+    });
+    return { cv, S, F, kinds: { billow: [0, 1, 2], powder: [3, 4], streak: [5, 6], haze: [7] } };
+  }
+  static _makeGlow() { const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.35, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); return cv; }
+  get atlas() { return this._atlas || (this._atlas = ImpactFX._makeAtlas(this.rnd, this._S)); }
+  /** the atlas in one colour: made once per colour (rounded to steps of 8), at most maxTints kept */
+  _tint(col) {
+    const q = col.map(v => Math.max(0, Math.min(255, Math.round(v / 8) * 8))), key = q.join(',');
+    let cv = this._tints.get(key); if (cv) return cv;
+    const a = this.atlas.cv; cv = document.createElement('canvas'); cv.width = a.width; cv.height = a.height; const g = cv.getContext('2d');
+    g.drawImage(a, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${key})`; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(a, 0, 0);
+    if (this._tints.size >= this._maxTints) this._tints.delete(this._tints.keys().next().value);   // oldest out (puffs still using it keep it alive)
+    this._tints.set(key, cv); return cv;
+  }
+  _glowTint(col) { const key = 'g' + col.join(','); let cv = this._tints.get(key); if (cv) return cv; if (!this._glow) this._glow = ImpactFX._makeGlow();
+    cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.drawImage(this._glow, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${col})`; g.fillRect(0, 0, 64, 64); g.globalCompositeOperation = 'destination-in'; g.drawImage(this._glow, 0, 0);
+    this._tints.set(key, cv); return cv; }
+
+  // ---- small helpers ----
+  _r(a, b) { return a + (b - a) * this.rnd(); }
+  _count(x) { return Math.floor(x * this._thin * this.amount + this.rnd()); }
+  _room() { return this._made++ < this.frameBudget && this.puffs.length + this.pieces.length + this.sparks.length < this.maxParts; }
+  _load() { const n = this.puffs.length + this.pieces.length + this.sparks.length, a = .4 * this.maxParts; this._thin = n < a ? 1 : Math.max(.25, 1 - .75 * (n - a) / (this.maxParts - a)); }
+  _style(heavy) {
+    const R = (a, b) => this._r(a, b), k = this.rnd();
+    const s = { lobe: R(-.5, .5), spread: R(.8, 1.3), grit: R(.6, 1.5), spark: R(.5, 1.6), dust: R(.75, 1.4), core: R(.55, 1.6), reach: R(.85, 1.15), size: R(.88, 1.12), life: R(.85, 1.2), snap: R(.8, 1.25), col: R(.8, 1.2), roll: R(.7, 1.3), haze: R(.5, 1.5), flat: 1, wisp: this.rnd(), tone: R(.86, 1.14), split: 0, ring: 1, form: 'burst' };
+    if (k < .20) Object.assign(s, { form: 'jet', spread: R(.45, .65), reach: R(1.15, 1.4), col: R(1.15, 1.4), roll: R(.4, .7), size: R(.8, 1), snap: R(1, 1.3) });
+    else if (k < .33) Object.assign(s, { form: 'burst', spread: R(.55, .8), dust: s.dust * 1.15 });
+    else if (k < .43) Object.assign(s, { form: 'fan', split: R(.45, .7), flat: R(.45, .7), roll: R(1.2, 1.6) });
+    else if (k < .53) Object.assign(s, { form: 'burst', split: R(.3, .55) });
+    else if (k < .65) Object.assign(s, { form: 'crown', lobe: s.lobe * .3, spread: R(1.25, 1.5), col: R(.45, .65), roll: R(1.6, 2), core: s.core * 1.3, reach: R(.8, .95), flat: R(.6, .85) });
+    else if (k < .77) Object.assign(s, { form: 'dud', grit: s.grit * .55, spark: s.spark * .55, dust: s.dust * .55, core: s.core * .6, size: R(.7, .85), reach: R(.62, .8), life: R(.7, .85), haze: s.haze * .5, ring: 0 });
+    else if (k < .89) Object.assign(s, { form: 'fat', dust: s.dust * 1.25, size: R(1.15, 1.3), reach: R(.72, .88), life: R(1.15, 1.35), snap: R(.75, .95), haze: R(1.2, 1.8) });
+    if (heavy) { for (const q of ['grit', 'spark', 'dust', 'core', 'col', 'roll', 'size', 'reach', 'life', 'haze']) if (s[q] < 1) s[q] = 1 - (1 - s[q]) * .25; s.ring = 1; if (s.form == 'dud') s.form = 'burst'; }
+    return s;
+  }
+  _dir(A, spread, st, nx, ny) {
+    let a = A + st.lobe * .6 + (this.rnd() - .5) * 2 * spread * st.spread;
+    if (st.split) a += (this.rnd() < .5 ? 1 : -1) * st.split;
+    let x = Math.cos(a), y = Math.sin(a), d = x * nx + y * ny;
+    if (d < .1) { x += nx * (.1 - d) * 1.6; y += ny * (.1 - d) * 1.6; const l = Math.hypot(x, y) || 1; x /= l; y /= l; }
+    return [x, y];
+  }
+  _capV(v, capPx, g, drag, give = 1.6) {
+    if (v[1] >= 0) return v;
+    const rise = g > 0 ? v[1] * v[1] / (2 * g) : -v[1] / Math.max(drag, .1);
+    if (rise <= capPx) return v;
+    const ny = g > 0 ? -Math.sqrt(2 * g * capPx) : -capPx * Math.max(drag, .1), lost = v[1] * v[1] - ny * ny, ax = Math.abs(v[0]) + 1e-3;
+    const k = Math.min(give, Math.sqrt(1 + lost / (ax * ax)));
+    return [(v[0] || (this.rnd() - .5)) * k, ny];
+  }
+  _puff(x, y, v, o) {
+    if (!this._room()) return;
+    const set = this.atlas.kinds[o.kind || 'billow'];
+    this.puffs.push({ x, y, vx: v[0], vy: v[1], drag: o.drag, r0: o.r0, r1: o.r1, r: o.r0, grow: o.grow || 2.4, life: o.life, age: -(o.delay || 0), a: o.alpha * (o.tone || 1), tex: this._tint(o.col), sink: o.sink || 0, k: set[(this.rnd() * set.length) | 0],
+      rot: (this.rnd() - .5) * .6, spin: (this.rnd() - .5) * (o.spin ?? 1.6) * .3, flip: this.rnd() < .5 ? -1 : 1, fin: o.fadeIn ?? .06, hug: !!o.hug, add: !!o.add, ph: this.rnd() * 6.283, turb: o.turb ?? 1, f0: (this.rnd() * 2) | 0, pl: o.pl || null });
+  }
+  _piece(x, y, v, o) {
+    if (!this._room()) return;
+    this.pieces.push({ x, y, vx: v[0], vy: v[1], g: o.g, drag: o.drag ?? .55, rest: o.rest ?? .32, life: o.life, age: 0, w: o.w, h: o.h ?? o.w, css: `rgb(${o.col.map(v => v | 0)})`, rot: this.rnd() * 6.283, spin: o.spin ?? 0, hops: 0,
+      plane: o.plane, land: o.land || null, round: !!o.round });
+  }
+  _spark(x, y, v, o) { if (!this._room()) return; this.sparks.push({ x, y, vx: v[0], vy: v[1], g: o.g, life: o.life, age: 0, w: o.w, plane: o.plane, hot: o.hot || 0, len: o.len || 1 }); }
+  _glowAt(x, y, r, life, col, a, o = {}) { this.glows.push({ x, y, r, life, age: 0, col, css: `rgb(${col})`, a, ray: o.ray ?? null, grow: o.grow || 0 }); }
+
+  // ---- A ROUND HITS THE WORLD ----
+  impact(h) {
+    const U = this.U, M = ImpactFX.MAT[h.material] || ImpactFX.MAT.concrete, C = ImpactFX.CAL[h.caliber] || ImpactFX.CAL.rifle;
+    const I = this.intensity, q = Math.min(I, 2) / 1.5, pk = Math.max(0, Math.min(1.36, (I - 1.5) / .7));
+    this._load(); const pel = h.pellet ? .32 : 1, pw = C.pw, st = this._style(C.heavy), R = (a, b) => this._r(a, b);
+    let nl = Math.hypot(h.nx, h.ny) || 1; const nx = h.nx / nl, ny = h.ny / nl;
+    let dl = Math.hypot(h.dx, h.dy) || 1; const dx = h.dx / dl, dy = h.dy / dl;
+    const dn = dx * nx + dy * ny; let ax = (dx - 2 * dn * nx) * .85 + nx * .3, ay = (dy - 2 * dn * ny) * .85 + ny * .3;
+    const wall = Math.abs(nx) > .7; if (wall) { ax = nx + (dx - 2 * dn * nx) * .25; ay = (dy - 2 * dn * ny) * .25; }
+    if (!wall) { const tx = -ny, ty = nx, at = ax * tx + ay * ty, an = (ax * nx + ay * ny) * st.flat; ax = tx * at + nx * an; ay = ty * at + ny * an; }
+    const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al; const A = Math.atan2(ay, ax);
+    const x = h.x + nx * 1.5, y = h.y + ny * 1.5, cap = C.cap * this.H, plane = [h.x, h.y, nx, ny], capR = () => cap * R(.35, 1);
+    const dust = M.dust, piece = M.piece, tone = st.tone;
+    const dustN = M.dustK * st.dust * pel, ground = ny < -.5;
+
+    // the flash: a short warm bloom and rays fanned out of the face (never a white disc)
+    if (!h.pellet || this.rnd() < .45) {
+      const z = (.8 + .45 * pw) * 12 * U * M.flash * (1 + (C.heavy ? .8 : .5) * pk);
+      this._glowAt(x, y, z * 1.5, .07 + .02 * pw, [255, 196, 118], .55 + .25 * M.flash);
+      const rays = M.soft ? 3 : 5;
+      for (let i = 0; i < rays; i++) { const c = rays == 5 ? i : i + 1, a = A + (c - 2) * .36 + R(-.08, .08); this._glowAt(x, y, z * (1.7 - .32 * Math.abs(c - 2)) * (1 + .15 * pk), .08 + .02 * pw, [255, 176, 96], .5, { ray: a }); }
+      if (h.material == 'metal' || C.heavy) this._glowAt(x, y, 5 * U * pw, C.heavy ? .7 : .4, [255, 120, 40], .7);
+    }
+    // sparks
+    const hotK = M.soft ? .7 : 1, nS = this._count((2 + 3 * pw) * M.sparkK * st.spark * pel * (1 + 1.5 * q));
+    for (let i = 0; i < nS; i++) {
+      const d = this._dir(A, .9, st, nx, ny), sp = R(300, 1100) * hotK * U, g = 900 * U;
+      this._spark(x, y, this._capV([d[0] * sp, d[1] * sp], capR(), g, 0, 1.25), { g, life: R(.16, .4) * (M.soft ? .8 : 1), w: R(.9, 1.7) * U * (M.soft ? .8 : 1) * (1 + .15 * q), plane, hot: M.soft ? 1 : 0 });
+    }
+    // grit
+    const nG = this._count(M.grit * (.6 + .5 * pw) * st.grit * pel * (1 + 1.2 * q)), gG = 1500 * U;
+    for (let i = 0; i < nG; i++) {
+      const d = this._dir(A, 1.05, st, nx, ny), sp = R(250, 900) * Math.sqrt(pw) * U, s = R(1.3, 3.2) * U * (M.blades ? .8 : 1);
+      const o = { g: gG, life: R(.45, 1.1), w: s, col: this.rnd() < .5 ? piece : piece.map(v => Math.min(255, v + 46)), spin: R(-14, 14), plane };
+      if (M.blades) { o.h = s * .3; o.w = s * 2.4; o.drag = 1.6; } else if (M.splinter && this.rnd() < .5) { o.h = s * .28; o.w = s * 3.2; }
+      else if (this.rnd() < .34 && q > 0) o.land = dust;
+      this._piece(x, y, this._capV([d[0] * sp, d[1] * sp], capR(), gG, 0, 1.15), o);
+    }
+    // shards
+    const nSh = h.pellet ? (this.rnd() < .3 ? 1 : 0) : C.heavy ? 6 : 2;
+    for (let i = 0; i < nSh; i++) { const d = this._dir(A, .9, st, nx, ny), sp = R(260, 430) * Math.sqrt(pw) * U; this._piece(x, y, this._capV([d[0] * sp, d[1] * sp], capR(), gG, 0, 1.15), { g: gG, drag: .5, rest: .38, life: R(.5, 1.1), w: R(3, 5) * U, h: R(1.6, 2.6) * U, col: piece, spin: R(9, 17) * (this.rnd() < .5 ? -1 : 1), plane }); }
+    // heavy chunks (the power layer)
+    if (pk > 0 && !h.pellet) { const n = this._count((C.heavy ? 5 : 3) * pk * st.grit) + (C.heavy ? this._count(12 * pk) : 0);
+      for (let i = 0; i < n; i++) { const d = this._dir(A, 1.1, st, nx, ny), sp = R(300, 620) * U * Math.sqrt(pw); this._piece(x, y, this._capV([d[0] * sp, d[1] * sp - R(100, 300) * U], capR() * .92, gG, 0, 1), { g: gG, drag: .9, rest: .25, life: R(.8, 1.4), w: R(3.5, 6.5) * U * (C.heavy ? 1.2 : 1), col: piece.map(v => v * .8 | 0), spin: R(-8, 8), plane, land: dust, round: true }); } }
+
+    // ---- the dust ----
+    const kind = () => this.rnd() < M.powder * (.5 + st.wisp) ? 'powder' : 'billow';
+    const rad = (lo, hi) => R(lo, hi) * (.75 + .35 * pw) * 1.15 * U * st.size * .8;
+    const core = dust.map(v => v * .72 | 0), pale = dust.map(v => Math.min(255, v + 30)), dark = dust.map(v => v * .6 | 0);
+    for (let i = 0, n = this._count((C.heavy ? 8 : 5) * st.core * dustN * (.5 + .5 * q + .5 * pk)); i < n; i++) {
+      const d = this._dir(A, .5, st, nx, ny), sp = R(500, 1100) * U * st.reach * (1 + .6 * pk), drag = R(9, 13) * st.snap * (1 + .6 * pk), r1 = rad(7, 13);
+      this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], Math.max(cap * .25, cap - r1), 0, drag), { kind: 'billow', drag, r0: 2 * U, r1, grow: 7, life: R(.35, .7) * st.life, alpha: R(.6, .85), tone, col: core, fadeIn: .02, turb: .6, pl: plane });
+    }
+    for (let i = 0, n = Math.min(48, this._count((6 + 6 * pw) * dustN * st.col * (1 + .75 * q))); i < n; i++) {
+      const cr = this.rnd() < .7, d = this._dir(A, cr ? .42 : 1.1, st, nx, ny), sp = (650 + 250 * pw) * Math.pow(R(.3, 1), .8) * (cr ? 1 : .6) * U * st.reach * (1 + .6 * pk);
+      const drag = R(4.2, 6.5) * st.snap * (1 + .6 * pk), r1 = rad(12, 26);
+      this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], Math.max(cap * .3, cap - r1 * .9), 0, drag, 1.3), { kind: this.rnd() < .25 ? 'streak' : kind(), drag, r0: R(2.5, 5) * U, r1, grow: R(1.6, 3), life: R(.9, 2.1) * (.85 + .2 * pw) * .7 * st.life, alpha: R(.3, .55), tone, col: dust, sink: 17 * U, hug: ground, fadeIn: R(.03, .16), pl: plane });
+    }
+    if (ground && q > 0) for (let i = 0, n = this._count(7 * dustN * st.roll * (.6 + .5 * q) * (.6 + .4 * pw)); i < n; i++) {
+      const fwd = this.rnd() < .68 ? Math.sign(ax || 1) : -Math.sign(ax || 1), sp = R(200, 600) * U * st.reach * (fwd == Math.sign(ax || 1) ? 1 : .6) * Math.sqrt(pw), drag = R(3.4, 5), r1 = rad(11, 22);
+      this._puff(x + fwd * R(0, 6) * U, y - r1 * .25, [fwd * sp, -R(0, 40) * U], { kind: kind(), drag, r0: R(3, 6) * U, r1, grow: R(1.4, 2.4), life: R(1.1, 2.2) * st.life, alpha: R(.26, .46), tone, col: dust, sink: 30 * U, hug: true, fadeIn: R(.05, .2), delay: R(0, .06), pl: plane });
+    }
+    if (ground && q > 0 && !h.pellet) for (let i = 0, n = this._count(2.2 * st.haze * M.dustK * (C.heavy ? 1.6 : 1)); i < n; i++) { const r1 = rad(22, 36); this._puff(x + R(-14, 14) * U, y - r1 * .3, [R(-60, 60) * U + ax * 90 * U, 0], { kind: 'haze', drag: 2.2, r0: 8 * U, r1, grow: 1.1, life: R(2.4, 3.6), alpha: R(.12, .2), tone, col: dust, hug: true, fadeIn: .35, delay: R(.05, .25), turb: .5, pl: plane }); }
+    if (st.ring && !h.pellet && (C.heavy || (ground && pw >= 1.1 && q > 0))) { const tx = -ny, ty = nx, Rr = (30 + 22 * pw) * U * (1 + (C.heavy ? 1.2 : .8) * pk), life = .24;
+      for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) { const drag = 12 * (1 + .6 * pk), sp = Rr * drag * R(.55, 1.05), r1 = rad(6, 10); this._puff(x, y - (ground ? r1 * .3 : 0), [tx * s * sp + nx * R(0, 60) * U, ty * s * sp + ny * R(0, 60) * U], { kind: 'streak', drag, r0: 5 * U, r1, grow: 5, life: life * R(1.4, 2.4), alpha: R(.3, .5), tone, col: pale, hug: ground, fadeIn: .02, spin: 0, turb: .3, pl: plane }); } }
+    if (q > 0) for (let i = 0, n = this._count(2 * dustN); i < n; i++) { const sp = R(200, 480) * U, drag = R(5, 7), r1 = rad(7, 13); let v = [-dx * sp + nx * sp * .35, -dy * sp + ny * sp * .35]; this._puff(x, y, this._capV(v, cap * .4, 0, drag), { kind: kind(), drag, r0: 3 * U, r1, life: R(.6, 1.2), alpha: R(.25, .42), tone, col: dust, hug: ground, sink: 20 * U, pl: plane }); }
+
+    // ---- what each material adds ----
+    if (h.material == 'metal' && q > 0) {
+      const rx = dx - 2 * dn * nx, ry = dy - 2 * dn * ny, sp = R(1500, 2200) * U; this._spark(x, y, this._capV([rx * sp, ry * sp], cap, 300 * U), { g: 300 * U, life: R(.14, .22), w: 1.7 * U, plane, len: 2.2 });
+      for (let f = 0, nf = C.heavy ? 3 : 1; f < nf; f++) { const fa = A + R(-.8, .8); for (let i = 0, n = this._count(7 * q * pel); i < n; i++) { const a = fa + R(-.16, .16), s2 = R(500, 1300) * U, g = 900 * U; let v = [Math.cos(a) * s2, Math.sin(a) * s2]; if (v[0] * nx + v[1] * ny < 0) { v[0] = -v[0]; v[1] = -v[1]; } this._spark(x, y, this._capV(v, cap, g), { g, life: R(.2, .5), w: R(1, 1.8) * U, plane }); } }
+    }
+    if (h.material == 'concrete' && q > 0) for (let i = 0, n = this._count(3 * q * pel); i < n; i++) { const d = this._dir(A, .8, st, nx, ny), sp = R(150, 420) * U, drag = R(4, 6), r1 = rad(12, 20); this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], cap * .5, 0, drag), { kind: 'powder', drag, r0: 4 * U, r1, life: R(.8, 1.5), alpha: R(.3, .5), tone, col: [226, 222, 214], hug: ground, sink: 20 * U, pl: plane }); }
+    if (M.soft && h.material != 'wood' && q > 0 && !h.pellet) for (let i = 0, n = this._count(6 * q * pw); i < n; i++) { const d = this._dir(A, .7, st, nx, ny), sp = R(380, 760) * U; this._piece(x, y, this._capV([d[0] * sp, d[1] * sp], capR() * .8, gG, 0, 1.1), { g: gG, rest: .15, life: R(.6, 1.1), w: R(2.6, 4.6) * U, col: piece.map(v => v * .75 | 0), spin: R(-6, 6), plane, round: true, land: this.rnd() < .4 ? dust : null }); }
+    // the .50 and the gatling: a small explosion per round
+    if (C.heavy && pk > 0) {
+      this._glowAt(x, y, 30 * U * pk, .12, [255, 170, 84], .6, { grow: 1.5 });
+      for (let i = 0; i < 5; i++) { const d = this._dir(A, .8, st, nx, ny), sp = R(260, 620) * U; this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], cap * .5, 0, 9), { kind: 'streak', drag: 9, r0: 4 * U, r1: R(9, 15) * U, grow: 8, life: R(.1, .2), alpha: .8, col: [255, 150, 70], add: true, fadeIn: .01, turb: 0 }); }
+      for (let i = 0, n = this._count(7 * dustN); i < n; i++) { const d = this._dir(A, 1.3, st, nx, ny), sp = R(300, 700) * U, drag = R(5, 8), r1 = rad(14, 24); this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], Math.max(cap * .3, cap - r1), 0, drag), { kind: 'billow', drag, r0: 5 * U, r1, grow: 4, life: R(.9, 1.7), alpha: R(.4, .6), tone, col: dark, hug: ground, sink: 20 * U, pl: plane }); }
+      this.shake = Math.min(6 * U, this.shake + 2.2 * U * pk);
+    }
+  }
+
+  // ---- A ROUND HITS A BODY: blood mist along the round's line ----
+  bodyHit(h) {
+    const U = this.U, C = ImpactFX.CAL[h.caliber] || ImpactFX.CAL.rifle, pw = C.pw, I = this.intensity, R = (a, b) => this._r(a, b);
+    const B = ImpactFX.BLOOD[h.zombie ? 'zombie' : 'human'], nK = (1 + .3 * I) * (h.pellet ? .4 : 1), sK = 1 + .12 * I, pk = Math.max(0, Math.min(1.36, (I - 1.5) / .7));
+    this._load(); const dl = Math.hypot(h.dx, h.dy) || 1, dx = h.dx / dl, dy = h.dy / dl, A = Math.atan2(dy, dx), cap = .3 * this.H, through = h.through ?? C.heavy;
+    const Dr = 1.15 * U, col = () => { const u = this.rnd(); return u > .65 ? B[2] : u > .3 ? B[0] : B[1]; };
+    const shoot = (a0, cone, sp, drag, o) => { const a = a0 + (this.rnd() - .5) * 2 * cone; this._puff(h.x, h.y, this._capV([Math.cos(a) * sp, Math.sin(a) * sp], cap, 0, drag), Object.assign({ drag, kind: this.rnd() < .5 ? 'powder' : 'billow', turb: .5 }, o)); };
+    for (let i = 0, n = this._count((C.heavy ? 12 : 9) * nK * (through ? 1 : .5) * (1 + .4 * pk)); i < n; i++) {
+      const cr = this.rnd() < .7, u = this.rnd(), sp = (520 + 260 * pw) * Math.pow(.3 + .7 * u, .8) * (cr ? 1 : .6) * U * (through ? 1 : .6) * (1 + .4 * pk) * (C.heavy ? 1.25 : 1);
+      shoot(A, (cr ? .36 : .95) * (C.heavy ? .7 : 1), sp, R(4.5, 7) * (1 + .4 * pk), { r0: R(2, 4) * Dr, r1: R(12, 26) * (.75 + .35 * pw) * Dr * sK * .6, life: R(1.05, 2.15) * (.85 + .15 * pw), alpha: R(.3, .52) * (cr ? 1 : .75), col: col(), sink: R(20, 45) * U, fadeIn: .03 });
+    }
+    for (let i = 0, n = this._count((C.heavy ? 6 : 4) * nK); i < n; i++) shoot(A + Math.PI, .9, R(120, 380) * U, R(5, 8), { r0: 2 * Dr, r1: R(8, 16) * (.8 + .25 * pw) * Dr * sK * .6, life: R(.75, 1.45), alpha: R(.26, .44), col: col(), sink: R(15, 35) * U });
+    shoot(A + Math.PI, .3, R(60, 220) * U, 2.3, { r0: 6 * U * sK, r1: 12 * U * sK * (C.heavy ? 1.6 : 1), life: R(.35, .6), alpha: .8, col: B[0], grow: 6 });
+    for (let i = 0, n = this._count((C.heavy ? 4 : 2) * nK); i < n; i++) shoot(A, 1.1, R(30, 110) * U, 2.4, { kind: 'haze', r0: 6 * Dr, r1: R(26, 46) * (.8 + .25 * pw) * Dr * sK * .5, life: R(2.4, 3.6), alpha: R(.12, .2), col: B[2], sink: 8 * U, fadeIn: .3 });
+    // heavy drops: here the game throws its own blood drops (they leave marks on the wall), so these are off unless asked for
+    if (h.drops && (pk > 0 || I > 1)) for (let i = 0, n = this._count((C.heavy ? 9 : 5) * nK * .6); i < n; i++) { const a = A + R(-.45, .45), sp = R(250, 800) * U * (through ? 1 : .5), g = 1500 * U; this._piece(h.x, h.y, this._capV([Math.cos(a) * sp, Math.sin(a) * sp - R(0, 160) * U], cap * 1.4, g), { g, life: R(.7, 1.4), w: R(1.6, 3.2) * U, col: B[this.rnd() < .5 ? 0 : 2], round: true, rest: 0 }); }
+  }
+
+  // ---- every frame ----
+  _hitPlane(p, rest) {
+    const pl = p.plane; if (!pl || Math.abs(p.x - pl[0]) + Math.abs(p.y - pl[1]) > 3 * this.H) return null;
+    const d = (p.x - pl[0]) * pl[2] + (p.y - pl[1]) * pl[3], vn = p.vx * pl[2] + p.vy * pl[3];
+    if (d < 0 && vn < 0) { p.x -= pl[2] * d; p.y -= pl[3] * d; p.vx = (p.vx - 2 * vn * pl[2]) * rest; p.vy = (p.vy - 2 * vn * pl[3]) * rest; return [pl[2], pl[3]]; }
+    return null;
+  }
+  update(dt) {
+    if (this._warmQ && this._warmQ.length) { const c = this._warmQ.shift(); if (c) this._tint(c); else this.atlas; }
+    dt = Math.min(dt, .05); this.t += dt; this.shake *= Math.exp(-dt * 14); this._made = 0;
+    const U = this.U, H3 = 3 * this.H, coll = this.collide, fy = this.floorY;
+    let n = 0;
+    for (const p of this.puffs) {
+      p.age += dt;
+      if (p.age >= 0) {
+        const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.vy += p.sink * dt;
+        const tb = p.turb * 26 * U * Math.max(0, 1 - p.age / p.life);
+        p.x += (p.vx + Math.sin(p.ph + this.t * 2.1 + p.y * .02) * tb) * dt; p.y += (p.vy + Math.cos(p.ph * 1.7 + this.t * 1.7 + p.x * .02) * tb * .5) * dt;
+        p.r = p.r0 + (p.r1 - p.r0) * (1 - Math.exp(-p.grow * p.age)); p.rot += p.spin * dt * Math.max(0, 1 - p.age / p.life);
+        const pl = p.pl;
+        if (pl && Math.abs(p.x - pl[0]) + Math.abs(p.y - pl[1]) < H3) {   // it stays out of the face it came off; on the ground it rolls outward
+          const m = p.r * (p.hug ? .3 : .2), d = (p.x - pl[0]) * pl[2] + (p.y - pl[1]) * pl[3];
+          if (d < m) { p.x += pl[2] * (m - d); p.y += pl[3] * (m - d); const vn = p.vx * pl[2] + p.vy * pl[3];
+            if (vn < 0) { const tx = -pl[3], ty = pl[2], s = Math.sign(p.vx * tx + p.vy * ty) || 1, roll = p.hug ? -vn * .6 : 0; p.vx += -vn * pl[2] + tx * s * roll; p.vy += -vn * pl[3] + ty * s * roll; } }
+        }
+      }
+      if (p.age < p.life) this.puffs[n++] = p;
+    }
+    this.puffs.length = n; n = 0;
+    for (const p of this.pieces) {
+      p.age += dt; const ox = p.x, oy = p.y;
+      p.vx *= Math.exp(-p.drag * dt); p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+      const sp0 = Math.hypot(p.vx, p.vy), hn = coll ? coll(p, ox, oy, p.rest) : this._hitPlane(p, p.rest);
+      if (hn) { p.hops++; p.spin *= .4;
+        if (p.land && p.hops == 1 && sp0 > 110 * U) this._puff(p.x, p.y - 3 * U, [p.vx * .3, -20 * U], { kind: 'billow', drag: 4, r0: 2 * U, r1: this._r(6, 11) * U * (p.w / (3 * U)), life: this._r(.4, .8), alpha: .35, col: p.land, hug: true, grow: 4, pl: [p.x, p.y, hn[0], hn[1]] });
+        if (Math.hypot(p.vx, p.vy) < .5 * this.H) { p.vx *= .5; p.vy = 0; p.spin = 0; } }
+      if (p.y > fy) p.age = p.life;
+      if (p.age < p.life) this.pieces[n++] = p;
+    }
+    this.pieces.length = n; n = 0;
+    for (const p of this.sparks) {
+      p.age += dt; const ox = p.x, oy = p.y; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (coll) coll(p, ox, oy, .3); else this._hitPlane(p, .3);
+      if (p.y > fy) p.age = p.life;
+      if (p.age < p.life) this.sparks[n++] = p;
+    }
+    this.sparks.length = n; n = 0;
+    for (const g of this.glows) { g.age += dt; if (g.age < g.life) this.glows[n++] = g; }
+    this.glows.length = n;
+  }
+  clear() { this.puffs.length = this.pieces.length = this.sparks.length = this.glows.length = 0; this.shake = 0; }
+  /** get the sprites ready for these materials (one colour per frame from the next update on), so the first shot doesn't stutter */
+  warm(mats) { const q = this._warmQ = [null];
+    for (const m of mats) { const M = ImpactFX.MAT[m]; if (!M) continue; q.push(M.dust, M.dust.map(v => v * .72 | 0), M.dust.map(v => Math.min(255, v + 30))); }
+    for (const b of ImpactFX.BLOOD.human.concat(ImpactFX.BLOOD.zombie)) q.push(b); }
+
+  // ---- drawing (each part can go on its own layer) ----
+  /** the box around the dust (not the flame tongues), [x0, y0, x1, y1] in world units, or null */
+  dustBox() { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const p of this.puffs) { if (p.age < 0 || p.add) continue; const r = p.r * 2.9 + 2; if (p.x - r < x0) x0 = p.x - r; if (p.y - r < y0) y0 = p.y - r; if (p.x + r > x1) x1 = p.x + r; if (p.y + r > y1) y1 = p.y + r; }
+    return x1 < x0 ? null : [x0, y0, x1, y1]; }
+  _drawPuff(g, B, p, S, F) {
+    const u = p.age / p.life, a = p.a * Math.min(1, p.age / p.fin) * (1 - Math.pow(u, 1.6)); if (a <= .004) return;
+    const f = Math.min(F - 1, p.f0 + Math.floor(u * (F - p.f0))), sp = Math.hypot(p.vx, p.vy), st = 1 + Math.min(1.2, sp * .03 / Math.max(p.r, 1)), r = p.r * 1.25;
+    let la, lb, lc, ld;
+    if (st > 1.06) { const an = Math.atan2(p.vy, p.vx), c = Math.cos(an), s = Math.sin(an); la = c * st; lb = s * st; lc = -s * p.flip; ld = c * p.flip; }   // drawn out along its flight while it is fast
+    else { const c = Math.cos(p.rot), s = Math.sin(p.rot); la = c * p.flip; lb = s * p.flip; lc = -s; ld = c; }                                         // upright, mirrored sideways
+    g.globalAlpha = Math.min(1, a);
+    g.setTransform(B.a * la + B.c * lb, B.b * la + B.d * lb, B.a * lc + B.c * ld, B.b * lc + B.d * ld, B.a * p.x + B.c * p.y + B.e, B.b * p.x + B.d * p.y + B.f);
+    g.drawImage(p.tex, f * S, p.k * S, S, S, -r, -r, 2 * r, 2 * r);
+  }
+  /** dust and mist through base transform B (world to that canvas) */
+  drawDust(g, B) { const A = this.atlas; for (const p of this.puffs) if (p.age >= 0 && !p.add) this._drawPuff(g, B, p, A.S, A.F); g.setTransform(B.a, B.b, B.c, B.d, B.e, B.f); g.globalAlpha = 1; }
+  /** grit, shards, chunks; then the flame tongues, sparks and the flash (added light), in the canvas's current transform */
+  drawFront(ctx) {
+    const B = ctx.getTransform(), A = this.atlas, U = this.U;
+    ctx.save(); ctx.globalCompositeOperation = 'source-over';
+    for (const p of this.pieces) {
+      const u = p.age / p.life, k = u > .7 ? 1 - (u - .7) / .3 : 1; ctx.globalAlpha = Math.min(1, k * 1.2); ctx.fillStyle = p.css;
+      if (p.round) { ctx.beginPath(); ctx.arc(p.x, p.y, p.w * .5 * (.6 + .4 * k), 0, 6.283); ctx.fill(); continue; }
+      const c = Math.cos(p.rot), s = Math.sin(p.rot), w = p.w * (.6 + .4 * k) / 2, h = p.h * (.6 + .4 * k) / 2;
+      ctx.beginPath(); ctx.moveTo(p.x - c * w + s * h, p.y - s * w - c * h); ctx.lineTo(p.x + c * w + s * h, p.y + s * w - c * h); ctx.lineTo(p.x + c * w - s * h, p.y + s * w + c * h); ctx.lineTo(p.x - c * w - s * h, p.y - s * w + c * h); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of this.puffs) if (p.add && p.age >= 0) this._drawPuff(ctx, B, p, A.S, A.F);
+    ctx.setTransform(B); ctx.lineCap = 'round';
+    for (const p of this.sparks) {
+      const u = p.age / p.life, sp = Math.hypot(p.vx, p.vy) || 1, L = Math.min(34 * U, sp * .028 * p.len);
+      const gC = p.hot ? 150 - 60 * u : 215 - 140 * u, bC = p.hot ? 50 : 120 - 120 * Math.min(1, u * 1.6);
+      ctx.globalAlpha = 1 - u * u; ctx.strokeStyle = `rgb(255,${gC | 0},${Math.max(0, bC) | 0})`; ctx.lineWidth = p.w * (1 - .5 * u);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx / sp * L, p.y - p.vy / sp * L); ctx.stroke();
+    }
+    for (const g of this.glows) {
+      const u = g.age / g.life; ctx.globalAlpha = g.a * (1 - u);
+      if (g.ray != null) { const L = g.r * (.5 + .5 * Math.min(1, u * 3)), c = Math.cos(g.ray), s = Math.sin(g.ray); ctx.strokeStyle = g.css; ctx.lineWidth = Math.max(1, g.r * .05 * (1 - u)); ctx.beginPath(); ctx.moveTo(g.x + c * L * .15, g.y + s * L * .15); ctx.lineTo(g.x + c * L, g.y + s * L); ctx.stroke(); continue; }
+      const r = g.r * (1 + g.grow * u); ctx.drawImage(this._glowTint(g.col), g.x - r, g.y - r, 2 * r, 2 * r);
+    }
+    ctx.restore();
+  }
+  /** everything at once onto one canvas (for use outside this game) */
+  draw(ctx) { const B = ctx.getTransform(); ctx.save(); this.drawDust(ctx, B); ctx.restore(); this.drawFront(ctx); }
+  get count() { return this.puffs.length + this.pieces.length + this.sparks.length + this.glows.length; }
+}
+// ---- tables: what each surface throws, how hard each caliber punches (cap: highest climb, in figure heights) ----
+ImpactFX.MAT = {
+  dirt:     { dust: [168, 138, 100], piece: [92, 70, 46],    dustK: 1.3,  sparkK: .6, grit: 12, flash: .5, soft: true, powder: .2 },
+  sand:     { dust: [214, 190, 142], piece: [176, 150, 104], dustK: 1.45, sparkK: .4, grit: 10, flash: .4, soft: true, powder: .5 },
+  concrete: { dust: [196, 192, 184], piece: [150, 146, 138], dustK: 1.0,  sparkK: 1,  grit: 13, flash: .9, powder: .85 },
+  metal:    { dust: [128, 128, 134], piece: [96, 98, 106],   dustK: .35,  sparkK: 2,  grit: 4,  flash: 1,  powder: .7 },
+  wood:     { dust: [176, 146, 104], piece: [132, 92, 52],   dustK: .6,   sparkK: .4, grit: 9,  flash: .6, soft: true, splinter: true, powder: .4 },
+  grass:    { dust: [150, 134, 96],  piece: [78, 128, 52],   dustK: .75,  sparkK: .3, grit: 9,  flash: .4, soft: true, blades: true, powder: .2 },
+  ice:      { dust: [214, 232, 246], piece: [226, 240, 252], dustK: 1.1,  sparkK: .35, grit: 12, flash: .45, soft: true, powder: .9 },
+};
+ImpactFX.CAL = {
+  pistol: { pw: .75, cap: .7 }, smg: { pw: .85, cap: .7 }, rifle: { pw: 1.15, cap: .9 }, shotgun: { pw: 1.15, cap: .9 },
+  mg: { pw: 1.15, cap: .9 }, m2: { pw: 2.1, cap: 1.5, heavy: true }, gatling: { pw: 1.8, cap: 1.5, heavy: true },
+};
+ImpactFX.BLOOD = { human: [[222, 48, 56], [246, 110, 118], [160, 26, 36]], zombie: [[160, 64, 38], [186, 96, 64], [108, 38, 22]] };   // a little brighter than the original: the arena is black
+// ---- fitting it to this game ----
+const IFX_SURF={ice:'ice',bounce:'metal',oneway:'metal'};   // what each kind of terrain line is made of (solid ground: the map's own material)
+function ifxMat(seg){const t=seg&&seg.t;return (t&&IFX_SURF[t])||(curMap&&curMap.mat)||'concrete'}
+function ifxCal(w){if(!w||w.melee)return 'rifle';if(w.pel)return 'shotgun';if(w.spin)return 'gatling';if(w.sv>=5)return 'm2';if(w.id==='mg'||w.n==='M249 MG')return 'mg';
+  return w.c==='G'?'smg':w.c==='Y'?(w.d>=40?'rifle':'pistol'):'rifle'}
+function ifxCollide(p,ox,oy,rest){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)return null;   // like sweepBounce, but it says which way the surface faces
+  for(const sg of near(p.x,p.y,Math.abs(mx)+Math.abs(my)+4)){if(sg.t==='oneway'&&my<0)continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);
+    if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx;p.y=oy+my*tt+ny;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return [nx,ny]}}
+  return null}
+IFX=new ImpactFX({figureHeight:80,collide:ifxCollide,floorY:H+40});
+// Effects quality sets how much: Ultra = the full effect, High = lighter, Low = small and few (also when the glow was dropped for speed)
+IFX.slow=0;   // share of recent frames slower than 24 ms (kept up to date by the frame loop)
+function ifxQuality(){const q=bloomOK===false?Math.min(S.fx,1):S.fx,k=1-.55*clamp((IFX.slow-.25)/.5,0,1);   // many slow frames: smaller and fewer hits
+  IFX.intensity=[1,1.6,2.2][q]??2.2;IFX.amount=([.45,.7,1][q]??1)*k;IFX.maxParts=Math.round(([700,1600,3500][q]??3500)*k);IFX.frameBudget=[110,240,500][q]??500}
+function ifxFrame(){const now=performance.now(),fd=now-(IFX.lt||now);IFX.lt=now;if(fd>0&&fd<250)IFX.slow+=((fd>24?1:0)-IFX.slow)*.03}
+
 // ---------- bullet impacts: a dust jet that shoots out, slows, swells and hangs; grit and sparks that bounce; nothing ever shows inside solid terrain ----------
 const DL=document.createElement('canvas');DL.width=W/2;DL.height=H/2;const dlx=DL.getContext('2d');
 const DMASK=document.createElement('canvas');DMASK.width=W/2;DMASK.height=H/2;let dmKey=null;
@@ -1736,12 +2096,14 @@ function buildDustMask(map){const g=DMASK.getContext('2d');g.setTransform(1,0,0,
     if(sh.t==='wall'){const[a,b]=sh.p;g.fillRect(a[0]-7,Math.min(a[1],b[1]),14,Math.abs(b[1]-a[1]));continue}
     const w=sh.t==='oneway'?8:sh.t==='bounce'?10:16;g.beginPath();sh.p.forEach((q,i)=>i?g.lineTo(q[0],q[1]+w*.5):g.moveTo(q[0],q[1]+w*.5));g.lineWidth=w;g.stroke()}}
 // smoke and dust are drawn on a soft half-resolution layer; the solid terrain is cut out of it
+const DLB={a:.5,b:0,c:0,d:.5,e:0,f:0};   // world to the half-resolution dust layer
 function drawDustLayer(){
   // only the box around the current dust is cleared, masked and scaled up (cheap when the dust is local)
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const p of G.pts){const k=p.k;let r;
     if(k==='ipuff'||k==='ihaze'){if(p.dl>0)continue;r=p.r*2.3}else if(k==='smoke')r=p.sz*2.4;else if(k==='dust')r=16;else continue;
     if(p.x-r<x0)x0=p.x-r;if(p.y-r<y0)y0=p.y-r;if(p.x+r>x1)x1=p.x+r;if(p.y+r>y1)y1=p.y+r}
+  const ib=IFX&&IFX.puffs.length?IFX.dustBox():null;if(ib){if(ib[0]<x0)x0=ib[0];if(ib[1]<y0)y0=ib[1];if(ib[2]>x1)x1=ib[2];if(ib[3]>y1)y1=ib[3]}
   const pb=DL.box;
   if(x1<x0){if(pb){dlx.setTransform(1,0,0,1,0,0);dlx.clearRect(pb[0],pb[1],pb[2],pb[3]);DL.box=null}return}
   if(dmKey!==curMap)buildDustMask(curMap);
@@ -1755,59 +2117,18 @@ function drawDustLayer(){
       const r=p.r*2.3;g.globalAlpha=Math.min(1,al);g.drawImage((p.bs||(p.dk?SPR.dustD:SPR.dust))[p.v],p.x-r,p.y-r,r*2,r*2)}
     else if(k==='smoke'){const a=clamp(p.life/p.max,0,1),r=p.sz*2.4;g.globalAlpha=Math.min(1,a*(p.dark?1.1:.9));g.drawImage((p.dark?SPR.dark:SPR.smoke)[p.v||0],p.x-r,p.y-r,r*2,r*2)}
     else if(k==='dust'){const a=clamp(p.life/p.max,0,1),r=10*(1.6-a);g.globalAlpha=a*.6;g.drawImage(SPR.smoke[1],p.x-r,p.y-r,r*2,r*2)}}
+  if(ib)IFX.drawDust(g,DLB);
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-out';g.drawImage(DMASK,bx,by,bw,bh,bx,by,bw,bh);g.globalCompositeOperation='source-over';
   ctx.drawImage(DL,bx,by,bw,bh,bx*2,by*2,bw*2,bh*2);
 }
-function bloodVapor(x,y,ux,uy,o,w){if(!S.blood||!w)return;
-  const q=S.fx===0?.35:S.fx===1?.7:1,cap=(S.fx===2?300:S.fx===1?180:90)*(bloomOK||S.fx<2?1:.6),thr=clamp(1-((G.ipN||0)-cap*.55)/(cap*.45),.1,1),pel=w.pel?1:0,auto=w.auto?1:0;
-  const pw=w.melee?1.15:w.c==='R'||w.c==='X'?2.1:w.c==='O'?1.15:w.c==='G'?.85:.75,S1=o.isZ?SPR.zvap:SPR.bvap,S2=o.isZ?SPR.zvapD:SPR.bvapD,A=Math.atan2(uy,ux),pl=[0,0,0,0];
-  const gs=()=>(Math.random()+Math.random()+Math.random())/1.5-1;
-  // exit jet: blown through the body along the shot, brakes hard, swells, sinks a little and thins out
-  const nJ=Math.round((5+5*pw)*q*thr*(pel?.35:1)*(auto?.8:1));
-  for(let i=0;i<nJ;i++){const core=Math.random()<.7,a=A+gs()*(core?.36:.95),v=(520+260*pw)*Math.pow(rnd(.3,1),.8)*(core?1:.6),L=rnd(1.05,2.15)*(.85+.15*pw);
-    G.pts.push({k:'ipuff',x:x+ux*4,y:y+uy*4,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(4.5,7),r0:rnd(2,4),r1:rnd(12,26)*(.75+.35*pw),r:3,gr:rnd(1.8,3.2),age:0,
-      life:L,max:L,al:rnd(.42,.68)*(core?1:.75),v:(Math.random()*4)|0,bs:Math.random()<.35?S2:S1,pl,g:rnd(20,45),tb:rnd(5,14),sw:rnd(0,7),dl:rnd(0,.04)+(core?0:.02)})}
-  // entry splash: a smaller puff kicked back toward the shooter
-  const nB=Math.round((2+2*pw)*q*thr*(pel?.3:1));
-  for(let i=0;i<nB;i++){const a=A+Math.PI+gs()*.9,v=rnd(120,380),L=rnd(.75,1.45);
-    G.pts.push({k:'ipuff',x:x-ux*3,y:y-uy*3,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(5,8),r0:2,r1:rnd(8,16)*(.8+.25*pw),r:2,gr:rnd(2,3.5),age:0,life:L,max:L,al:rnd(.32,.52),v:(Math.random()*4)|0,bs:S1,pl,g:rnd(15,35),tb:8,sw:rnd(0,7),dl:0})}
-  // a thin red haze that hangs and slowly sinks
-  const nH=Math.round((1+1.2*pw)*q*thr*(pel?.25:1));
-  for(let i=0;i<nH;i++){const a=A+rnd(-1.1,1.1),v=rnd(30,110),L=rnd(2.4,3.6);
-    G.pts.push({k:'ihaze',x:x+ux*6,y:y+uy*6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:2.4,r0:6,r1:rnd(26,46)*(.8+.25*pw),r:6,gr:rnd(.9,1.5),age:0,life:L,max:L,al:rnd(.14,.22),v:(Math.random()*4)|0,bs:S2,pl,g:8,tb:14,sw:rnd(0,7),dl:rnd(.03,.1)})}
-}
-function impactFX(x,y,nx,ny,ux,uy,w){
+function bloodVapor(x,y,ux,uy,o,w,thru){if(!S.blood||!w||!IFX)return;ifxQuality();   // blood mist along the round's line
+  const I0=IFX.intensity;if(S.blood===2)IFX.intensity=Math.min(3,I0+.4);
+  IFX.bodyHit({x,y,dx:ux,dy:uy,caliber:ifxCal(w),through:!!thru,zombie:!!o.isZ,pellet:!!w.pel});IFX.intensity=I0}
+function impactFX(x,y,nx,ny,ux,uy,w,seg){
   if(nx*ux+ny*uy>0){nx=-nx;ny=-ny}                       // always the face the bullet hit
-  const q=S.fx===0?.35:S.fx===1?.7:1,cap=(S.fx===2?300:S.fx===1?180:90)*(bloomOK||S.fx<2?1:.6),thr=clamp(1-((G.ipN||0)-cap*.55)/(cap*.45),.1,1)*(w.spin?.5:1),pel=w.pel?1:0,auto=w.auto?1:0;
-  const pw=w.c==='R'?(w.spin?1.5:2.1):w.c==='O'?1.15:w.c==='G'?.85:.75,col=TC[w.c]||'#ffffff';
-  const dn=ux*nx+uy*ny,rx=ux-2*dn*nx,ry=uy-2*dn*ny;       // ricochet direction
-  let ax=nx*.65+rx*.35,ay=ny*.65+ry*.35;const al=Math.hypot(ax,ay)||1;ax/=al;ay/=al;
-  const A0=Math.atan2(ay,ax),N0=Math.atan2(ny,nx),X=x+nx*2,Y=y+ny*2,pl=[x,y,nx,ny];
-  const out=a=>{const d=Math.cos(a)*nx+Math.sin(a)*ny;return d<.12?N0+clamp(angDiff(N0,a),-1.45,1.45):a};
-  const gs=()=>(Math.random()+Math.random()+Math.random())/1.5-1;
-  // dust jet: streams out over a few frames, brakes hard, swells and hangs, then slowly thins out
-  const nJ=Math.round((6+6*pw)*q*thr*(pel?.32:1)*(auto?.8:1)),vmax=650+250*pw;
-  for(let i=0;i<nJ;i++){const core=Math.random()<.7,a=out(A0+gs()*(core?.42:1.1)),v=vmax*Math.pow(rnd(.3,1),.8)*(core?1:.6),L=rnd(.9,2.1)*(.85+.2*pw);
-    G.pts.push({k:'ipuff',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(4.2,6.5),r0:rnd(2.5,5),r1:rnd(14,30)*(.75+.35*pw),r:3,gr:rnd(1.6,3),age:0,
-      life:L,max:L,al:rnd(.25,.5)*(core?1:.75),v:(Math.random()*4)|0,dk:Math.random()<.3,pl,g:rnd(8,26),tb:rnd(6,20),sw:rnd(0,7),dl:rnd(0,.06)+(core?0:.025)})}
-  // a slow haze that hangs in the air the longest
-  const nH=Math.round((2+1.5*pw)*q*thr*(pel?.25:1));
-  for(let i=0;i<nH;i++){const a=out(N0+rnd(-1.3,1.3)),v=rnd(30,140),L=rnd(2.2,3.6);
-    G.pts.push({k:'ihaze',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:2.4,r0:8,r1:rnd(28,50)*(.8+.25*pw),r:8,gr:rnd(.9,1.6),age:0,life:L,max:L,al:rnd(.1,.18),v:(Math.random()*4)|0,dk:Math.random()<.4,pl,g:-5,tb:18,sw:rnd(0,7),dl:rnd(.04,.14)})}
-  // grit: chips that fly out, fall and bounce off the terrain
-  const nG=Math.round((5+5*pw)*q*thr*(pel?.3:1)*(auto?.75:1));
-  for(let i=0;i<nG;i++){const a=out(A0+gs()*1.1),v=rnd(220,950)*(.6+.25*pw),r=Math.random(),L=rnd(.45,1.1);
-    G.pts.push({k:'igrit',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:L,max:L,sz:rnd(.9,2.3),col:r<.6?'#dfe5ec':r<.85?'#7d848c':col,hot:r>=.85})}
-  // sparks (also bounce instead of passing into walls)
-  const nS=Math.round((2+3*pw)*q*(pel?.35:1));
-  for(let i=0;i<nS;i++){const a=out(A0+gs()*.9),v=rnd(300,1100),L=rnd(.16,.4);G.pts.push({k:'ispk',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:L,max:L,col:Math.random()<.5?'#fff3b0':col})}
-  if(S.fx>=1){const nsh=w.c==='R'?6:pel?(Math.random()<.3?1:0):2;for(let i=0;i<nsh;i++){const a=out(A0+rnd(-.9,.9)),v=rnd(150,520);G.pts.push({k:'shard',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rnd(.5,1.1),max:1.1,a:rnd(0,7),va:rnd(-22,22),sz:rnd(2,4.5)})}}
-  // flash: rays only on the open side of the surface
-  if(!pel||Math.random()<.45){const rays=[];for(let i=0;i<5;i++)rays.push(out(A0+(i-2)*.36+rnd(-.12,.12)));const L=.07+.02*pw;G.pts.push({k:'iflash',x:X,y:Y,n:N0,rays,life:L,max:L,sz:.8+.45*pw,col})}
-  if(pw>=1.4)G.pts.push({k:'iring',x:X,y:Y,a:N0,life:.24,max:.24,r:30+22*pw});
-  if(!pel||Math.random()<.3)G.pts.push({k:'hot',x:x+nx*1.5,y:y+ny*1.5,life:w.c==='R'?.7:.4,max:w.c==='R'?.7:.4,r:w.c==='R'?8:4.5,col});
-  if(!pel||Math.random()<.2)G.pts.push({k:'light',x:x+nx*10,y:y+ny*10,life:.12,max:.12,col,r:w.c==='R'?130:70,i:.45});
-  if(S.fx>=1&&Math.random()<(auto?.35:.8))crack(x,y,{nx,ny},w.c==='R'?8:5);
+  if(!IFX)return;ifxQuality();
+  IFX.impact({x,y,dx:ux,dy:uy,nx,ny,material:ifxMat(seg),caliber:ifxCal(w),pellet:!!w.pel});
+  if(S.fx>=1&&Math.random()<(w.auto?.35:.8))crack(x,y,{nx,ny},w.c==='R'?8:5);
 }
 function crack(x,y,sg,len){ // a small chipped scar on the surface itself
   const tx=-sg.ny,ty=sg.nx;dctx.save();dctx.strokeStyle='rgba(210,235,255,.3)';dctx.lineWidth=.9;dctx.beginPath();
@@ -2097,6 +2418,7 @@ function sweepBounce(p,ox,oy,rest,pad){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)ret
     if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx*pad;p.y=oy+my*tt+ny*pad;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return true}}
   return false}
 function updPts(dt){let ns=0,ipn=0;
+  if(IFX){ifxFrame();IFX.update(dt);if(IFX.shake>.4)G.shake=Math.max(G.shake,IFX.shake*.5)}
   const fade=S.fade===1?1:0;
   for(let i=G.pts.length-1;i>=0;i--){const p=G.pts[i];p.life-=dt;
     if(p.k==='later'){if(p.life<=0){stamp(p.x,p.y,p.r,p.col,p.ux,p.uy,p.str);G.pts.splice(i,1)}continue}
@@ -2460,6 +2782,7 @@ function drawPts(){
   for(const p of G.pts){if(p.k!=='blood')continue;const spd=Math.hypot(p.vx,p.vy),st=p.wall?1:1+Math.min(2.2,spd/450),a=Math.atan2(p.vy,p.vx),r=p.sz*1.15,cs=Math.cos(a),sn=Math.sin(a);
     {const z=CAM.z;ctx.setTransform(cs*st*z,sn*st*z,-sn*z,cs*z,(p.x+sx0-CAM.x)*z,(p.y+sy0-CAM.y)*z)}ctx.globalAlpha=p.wall?.9:1;ctx.drawImage(dropSprite(p.col),-r,-r,r*2,r*2)}
   camApply();ctx.globalAlpha=1;
+  if(IFX&&IFX.count)IFX.drawFront(ctx);
   // sparks: additive, no blur
   ctx.globalCompositeOperation='lighter';ctx.lineWidth=2;
   {const bk={};for(const p of G.pts)if(p.k==='spark'||p.k==='ispk'){const al=p.life/p.max>.5?1:.5,key=p.col+'|'+al;(bk[key]||(bk[key]=[])).push(p)}
@@ -2620,7 +2943,7 @@ function render(){
 const ED={map:null,tool:'ground',drawing:null,undo:[],hover:null};
 const TOOLS=[['ground','Ground pen','t-ground'],['line','Straight ground','t-ground'],['ice','Slide (ice)','t-ice'],['oneway','Thin platform','t-oneway'],['bounce','Bounce pad','t-bounce'],['wall','Wall','t-ground'],['block','Solid block','t-ground'],['fan','Turbine','t-fan'],['spawn','Player spawn',''],['zspawn','Zombie spawn',''],['erase','Eraser','']];
 function openEditor(map){
-  netHostLobby();screen='editor';ED.map=clone(map||{name:'',shapes:[],fans:[],spawns:[],zspawns:[]});delete ED.map.builtin;curMap=ED.map;ED.undo=[];
+  netHostLobby();screen='editor';ED.map=clone(map||{name:'',shapes:[],fans:[],spawns:[],zspawns:[]});delete ED.map.builtin;curMap=ED.map;ED.undo=[];$('eMat').value=ED.map.mat||'concrete';
   $('eName').value=map&&!map.builtin?map.name:(map?map.name+' copy':'My map');ov('menu',false);$('edbar').classList.add('on');refreshLoad();edMsg('Draw with the mouse. Right-click erases. H hides this bar, R turns the fan.');
 }
 function refreshLoad(){$('eLoad').innerHTML=allMaps().map(m=>`<option>${esc(m.name)}</option>`).join('')}
@@ -2667,7 +2990,7 @@ function edKey(e){
   if(e.code==='KeyR'){const o=['up','right','down','left'],s=$('fanDir');s.value=o[(o.indexOf(s.value)+1)%4]}
   const n=+e.key;if(n>=1&&n<=9&&!e.ctrlKey)setTool(TOOLS[n-1][0]);if(e.key==='0')setTool('erase');
 }
-function edUndo(){const u=ED.undo.pop();if(u){ED.map=JSON.parse(u);curMap=ED.map}}
+function edUndo(){const u=ED.undo.pop();if(u){const mat=ED.map.mat;ED.map=JSON.parse(u);if(mat)ED.map.mat=mat;curMap=ED.map}}   // the surface is a map setting, not part of the drawing history
 function setTool(t){ED.tool=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('sel',b.dataset.t===t))}
 function drawSpawns(m,a=1){ctx.save();ctx.globalAlpha=a;ctx.font='800 13px Inter';ctx.textAlign='center';ctx.lineWidth=2;
   for(const p of m.spawns){ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(p[0],p[1]-14,12,0,7);ctx.stroke();ctx.fillStyle='#fff';ctx.fillText('P',p[0],p[1]-9)}
@@ -2703,7 +3026,7 @@ const SET_UI={
   blood:{l:'Blood',o:[[0,'Off'],[1,'Normal'],[2,'Extreme']]},
   fade:{l:'Blood on walls',h:'Splatter left on walls and floors',o:[[0,'Stays'],[1,'Fades'],[2,'Off']]},
   cam:{l:'Camera',h:'Follow keeps your fighter in the middle of the screen',o:[[0,'Whole arena'],[1,'Follow me'],[2,'Close up']]},
-  fx:{l:'Effects quality',h:'Pick Low if the game stutters',o:[[2,'Ultra'],[1,'High'],[0,'Low']]},
+  fx:{l:'Effects quality',h:'Glow, and how big bullet hits are · pick Low if the game stutters',o:[[2,'Ultra'],[1,'High'],[0,'Low']]},
   mirror:{l:'Projection',h:'Rear flips the picture for a projector behind the screen',o:[[0,'Front'],[1,'Rear']]},
   hide:{l:'Show map lines',h:'Turn off to project onto a real wall that matches the map',sw:[0,1]},
   vol:{l:'Volume',o:[[0,'Mute'],[0.4,'Low'],[0.8,'Normal'],[1.2,'Loud']]},
@@ -2812,15 +3135,15 @@ $('pResume').onclick=togglePause;$('pRestart').onclick=()=>startMatch(lastMapObj
 $('rAgain').onclick=()=>startMatch(lastMapObj,lastModeOv);$('rMenu').onclick=()=>{if(NET.role==='client'){netLeave();return}G.fromEditor?openEditor(lastMapObj):toMenu()};
 $('tools').innerHTML=TOOLS.map((t,i)=>`<button data-t="${t[0]}" class="${t[2]}" title="Key ${i<9?i+1:0}">${t[1]}</button>`).join('');
 $('tools').onclick=e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t)};setTool('ground');
-$('eUndo').onclick=edUndo;$('eClear').onclick=()=>{pushUndo();ED.map.shapes=[];ED.map.fans=[];ED.map.spawns=[];ED.map.zspawns=[]};
+$('eUndo').onclick=edUndo;$('eMat').onchange=()=>{ED.map.mat=$('eMat').value;$('eMat').blur();edMsg('Surface: '+$('eMat').selectedOptions[0].text+'. Bullet hits throw up its dust and pieces.')};$('eClear').onclick=()=>{pushUndo();ED.map.shapes=[];ED.map.fans=[];ED.map.spawns=[];ED.map.zspawns=[]};
 $('eSave').onclick=()=>{let n=$('eName').value.trim()||'My map';if(PRESETS.some(p=>p.name===n))n+=' (mine)';ED.map.name=n;userMaps[n]=clone(ED.map);store.set('sa_maps',userMaps);selMap=n;store.set('sa_map',n);refreshLoad();$('eName').value=n;edMsg('Saved template "'+n+'"')};
-$('eLoadB').onclick=()=>{const m=findMap($('eLoad').value);pushUndo();ED.map=clone(m);delete ED.map.builtin;curMap=ED.map;$('eName').value=m.builtin?m.name+' copy':m.name;edMsg('Loaded '+m.name)};
+$('eLoadB').onclick=()=>{const m=findMap($('eLoad').value);pushUndo();ED.map=clone(m);delete ED.map.builtin;curMap=ED.map;$('eMat').value=ED.map.mat||'concrete';$('eName').value=m.builtin?m.name+' copy':m.name;edMsg('Loaded '+m.name)};
 $('eDel').onclick=()=>{const n=$('eLoad').value;if(userMaps[n]){delete userMaps[n];store.set('sa_maps',userMaps);refreshLoad();edMsg('Deleted '+n)}else edMsg('Built-in maps cannot be deleted')};
 $('eCopy').onclick=()=>{const t=JSON.stringify(Object.assign({},ED.map,{name:$('eName').value||'My map'}));(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>edMsg('Map JSON copied')).catch(()=>{$('impTxt').value=t;ov('imp',true);edMsg('Copy the text from the box')})};
 $('eImp').onclick=()=>{$('impTxt').value='';ov('imp',true)};$('impX').onclick=()=>ov('imp',false);
 $('impFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>$('impTxt').value=t)};
-$('impGo').onclick=()=>{try{const m=JSON.parse($('impTxt').value);if(!Array.isArray(m.shapes))throw 0;const nm={name:String(m.name||'Imported'),shapes:m.shapes.filter(s=>s&&(s.t==='block'?[s.x,s.y,s.w,s.h].every(Number.isFinite):Array.isArray(s.p)&&['ground','ice','oneway','bounce','wall'].includes(s.t))),fans:Array.isArray(m.fans)?m.fans:[],spawns:Array.isArray(m.spawns)?m.spawns:[],zspawns:Array.isArray(m.zspawns)?m.zspawns:[]};
-  pushUndo();ED.map=nm;curMap=nm;$('eName').value=nm.name;ov('imp',false);edMsg('Imported, press Save template to keep it')}catch(err){$('impTxt').value='That is not valid map JSON.\n'+$('impTxt').value}};
+$('impGo').onclick=()=>{try{const m=JSON.parse($('impTxt').value);if(!Array.isArray(m.shapes))throw 0;const nm={name:String(m.name||'Imported'),shapes:m.shapes.filter(s=>s&&(s.t==='block'?[s.x,s.y,s.w,s.h].every(Number.isFinite):Array.isArray(s.p)&&['ground','ice','oneway','bounce','wall'].includes(s.t))),fans:Array.isArray(m.fans)?m.fans:[],spawns:Array.isArray(m.spawns)?m.spawns:[],zspawns:Array.isArray(m.zspawns)?m.zspawns:[]};if(ImpactFX.MAT[m.mat])nm.mat=String(m.mat);
+  pushUndo();ED.map=nm;curMap=nm;$('eMat').value=nm.mat||'concrete';$('eName').value=nm.name;ov('imp',false);edMsg('Imported, press Save template to keep it')}catch(err){$('impTxt').value='That is not valid map JSON.\n'+$('impTxt').value}};
 $('eTest').onclick=()=>{G.fromEditor=true;startMatch(clone(ED.map),null)};
 $('eMenu').onclick=()=>{toMenu()};
 let igOpen=false,igShown=false,devShown=false;
@@ -3652,7 +3975,7 @@ function frame(now){try{
   requestAnimationFrame(frame);
 }
 buildMenu();loadPreview();go(new URLSearchParams(location.search).get('room')?'online':'main');requestAnimationFrame(frame);
-window.__G=G;window.__S=S;window.__SET={SET_UI,SET_SEC,ALL_KEYS};window.__gf={TD,tdStart,tdFind,spawn:(x,y,o)=>{const c=mkChar(Object.assign({dev:'idle',team:7,name:'Target',col:'#ff5fa2'},o||{}));G.chars.push(c);respawn(c);c.x=x;c.y=y;c.px=x;c.py=y;c.prot=0;return c}};window.__CAM=CAM;window.__NET=NET;window.__AU=AU;window.__fx=()=>({bloomOK,slowT});window.__fxForce=v=>{bloomOK=v;slowT=-1e9};window.__tc={TOUCH,TCL,TCS,open:()=>tcEditOpen(),close:()=>tcEditClose()};window.__start=(m)=>{if(m==='range'){startRange();return}selMode=m||selMode;startMatch(findMap(selMap),null)};
+window.__G=G;window.__S=S;window.__IFX=IFX;window.__WP=WP;window.__SET={SET_UI,SET_SEC,ALL_KEYS};window.__gf={TD,tdStart,tdFind,spawn:(x,y,o)=>{const c=mkChar(Object.assign({dev:'idle',team:7,name:'Target',col:'#ff5fa2'},o||{}));G.chars.push(c);respawn(c);c.x=x;c.y=y;c.px=x;c.py=y;c.prot=0;return c}};window.__CAM=CAM;window.__NET=NET;window.__AU=AU;window.__fx=()=>({bloomOK,slowT});window.__fxForce=v=>{bloomOK=v;slowT=-1e9};window.__tc={TOUCH,TCL,TCS,open:()=>tcEditOpen(),close:()=>tcEditClose()};window.__start=(m)=>{if(m==='range'){startRange();return}selMode=m||selMode;startMatch(findMap(selMap),null)};
 }
 </script>
 </body></html>
