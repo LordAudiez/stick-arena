@@ -158,7 +158,7 @@ kbd{background:#222;border-radius:4px;padding:1px 6px;font:600 13px Inter;color:
       <div><b>Gamepad (Xbox layout)</b><br>Left stick run, down = slide · A jump · B / LB roll · X swap · Y reload · RT / RB shoot · right stick aims (auto-aim if centred) · Start pauses</div>
       <div><b>Arcade stick</b><br>Stick run, up = aim up, down = slide · B1 shoot · B2 jump · B3 roll · B4 swap · B5 reload · auto-aim on</div>
       <div><b>Moves</b><br>Shoot right next to an enemy = takedown (grab and shoot, knee, throw, sweep, kick, stomp, pistol whip, dash cut) · keep shooting next to the next enemy to chain takedowns · you can shoot while rolling, sliding and flipping · Run then <kbd>down</kbd> = slide · jump then hold <kbd>down</kbd> = land into slide · roll button = dodge roll · <kbd>down</kbd>+jump on a thin platform drops through · run into low cover = vault</div>
-      <div><b>Game</b><br><kbd>Esc</kbd> / Start = pause · <kbd>Esc</kbd> in menus = back · move the mouse in a match to show the ⚙ settings button at top right · Settings › Action › Slow motion on kills: Off keeps the whole game at full speed</div>
+      <div><b>Game</b><br><kbd>Esc</kbd> / Start = pause · <kbd>Esc</kbd> in menus = back · move the mouse in a match to show the ⚙ settings button at top right · Settings › Action › Slow motion: Off keeps everything at full speed · Zoom lens on headshots: Off drops the close-up circle</div>
     </div>
     </div>
   </section>
@@ -601,7 +601,7 @@ function segSeg(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y){
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 // ================= settings =================
-const S=Object.assign({imp:0,fx:2,scream:1,score:10,crate:12,blood:1,fade:0,hide:0,mirror:0,ff:0,bot:1,vol:0.8,lines:1,tAim:1,tAuto:1,tHap:1,tVib:1,tOp:1,tHide:1,tLine:0.05,cam:0,lethal:1,td:1,cine:1,slowmo:1},store.get('sa_settings',{}));
+const S=Object.assign({imp:0,fx:2,scream:1,score:10,crate:12,blood:1,fade:0,hide:0,mirror:0,ff:0,bot:1,vol:0.8,lines:1,tAim:1,tAuto:1,tHap:1,tVib:1,tOp:1,tHide:1,tLine:0.05,cam:0,lethal:1,td:1,cine:1,slowmo:1,lens:1},store.get('sa_settings',{}));
 const SET_DEF=[
   ['score','Score to win',[[5,'5'],[10,'10'],[20,'20'],[30,'30']]],
   ['crate','Weapon crate drop',[[7,'Every 7 s'],[12,'Every 12 s'],[20,'Every 20 s'],[0,'Off']]],
@@ -610,7 +610,8 @@ const SET_DEF=[
   ['ff','Friendly fire',[[0,'Off'],[1,'On']]],
   ['lethal','Damage',[[1,'Deadly: 1 to 3 hits'],[0,'Classic']]],
   ['td','Gun-fu takedowns',[[1,'On'],[0,'Off']]],
-  ['slowmo','Slow motion on kills',[[1,'On'],[0,'Off']]],
+  ['slowmo','Slow motion',[[1,'On'],[0,'Off']]],
+  ['lens','Zoom lens on headshots',[[1,'On'],[0,'Off']]],
   ['cine','Cinematic camera on kills',[[1,'On'],[0,'Off']]],
   ['bot','Bot skill',[[0,'Easy'],[1,'Normal'],[2,'Hard']]],
   ['hide','Terrain lines',[[0,'Visible'],[1,'Hidden (match real wall)']]],
@@ -2221,10 +2222,11 @@ function kill(o,att,w,ux,uy,force,fall){
   const heavy=w&&(w.sv>=5||w.n==='RPG-7'||(w.melee&&!(att&&att.isZ)));
   const split=!fall&&(!!o.forceSplit||heavy&&((o.lastPart==='torso'&&(w.sv>=5||(w.melee&&Math.random()<.65)))||(w.n==='RPG-7'&&Math.random()<.5)));o.forceSplit=false;
   if(o.J&&!fall)makeRagdoll(o,ux,uy,force,split);
-  if(!fall&&(o.lastPart==='head'||o.headless)&&G.rag.filter(r=>r.slow>0).length<3){
-    const fresh=G.rag.filter(r=>r.t===0);for(const r of fresh){r.slow=.75;r.slowK=.35}const body=G.rag[G.rag.length-1];
+  if(!fall&&(o.lastPart==='head'||o.headless)&&G.rag.filter(r=>r.slow>0||r.lens).length<3){
+    // Settings › Action: Slow motion (the body falls slowly) and Zoom lens on headshots (the close-up circle)
+    const fresh=G.rag.filter(r=>r.t===0);if(S.slowmo)for(const r of fresh){r.slow=.75;r.slowK=.35}const body=G.rag[G.rag.length-1];
     if(o.J){const h=o.J.head;G.pts.push({k:'shock',x:h.x,y:h.y,life:.35,max:.35,r:110});G.pts.push({k:'light',x:h.x,y:h.y,life:.25,max:.25,col:'#ffffff',r:260,i:.5});G.shake=Math.max(G.shake,6)}
-    if(body){body.lens={t:0,dur:1.05,label:o.headless?'DECAPITATED':'HEADSHOT',col:att&&att.col||'#fff'}}
+    if(body&&S.lens){body.lens={t:0,dur:1.05,label:o.headless?'DECAPITATED':'HEADSHOT',col:att&&att.col||'#fff'}}
     synth('heavy',o.x,.7);sfx('fleshthru',.6,.55,o.x)}
   if(o.J&&!fall)blood((o.J.neck.x+o.J.hip.x)/2,(o.J.neck.y+o.J.hip.y)/2,ux,uy,30,bloodCol(o),1.2,.55,1);
   o.gacha=null;
@@ -3096,7 +3098,7 @@ function drawEditor(){
 }
 
 // ================= menu wiring =================
-const LOBBY_KEYS=['score','crate','lethal','bot','ff','td','slowmo','cine'],ALL_KEYS=SET_DEF.map(d=>d[0]);
+const LOBBY_KEYS=['score','crate','lethal','bot','ff','td','slowmo','lens','cine'],ALL_KEYS=SET_DEF.map(d=>d[0]);
 // Every setting: a short name, a one-line hint, and either a switch (sw:[on value, off value]) or choice buttons (o).
 const SET_UI={
   score:{l:'Score to win',o:[[5,'5'],[10,'10'],[20,'20'],[30,'30']]},
@@ -3105,7 +3107,8 @@ const SET_UI={
   bot:{l:'Bot skill',o:[[0,'Easy'],[1,'Normal'],[2,'Hard']]},
   ff:{l:'Friendly fire',h:'Teammates can hurt each other',sw:[1,0]},
   td:{l:'Gun-fu takedowns',h:'Shoot right next to an enemy for a finishing move',sw:[1,0]},
-  slowmo:{l:'Slow motion on kills',h:'The whole game slows down for a moment',sw:[1,0]},
+  slowmo:{l:'Slow motion',h:'Kills, takedowns and the end of a match slow down for a moment',sw:[1,0]},
+  lens:{l:'Zoom lens on headshots',h:'A close-up circle follows the body after a headshot',sw:[1,0]},
   cine:{l:'Cinematic camera',h:'The camera zooms in on takedowns and style kills',sw:[1,0]},
   blood:{l:'Blood',o:[[0,'Off'],[1,'Normal'],[2,'Extreme']]},
   fade:{l:'Blood on walls',h:'Splatter left on walls and floors',o:[[0,'Stays'],[1,'Fades'],[2,'Off']]},
@@ -3126,7 +3129,7 @@ const SET_UI={
 };
 const SET_SEC=[
   {id:'match',t:'Match',d:'Rules for the next match',k:['score','crate','lethal','bot','ff']},
-  {id:'action',t:'Action',d:'Gun-fu moves and movie effects',k:['td','slowmo','cine']},
+  {id:'action',t:'Action',d:'Gun-fu moves and movie effects',k:['td','slowmo','lens','cine']},
   {id:'blood',t:'Blood',d:'How much blood and gore you see',k:['blood','fade'],x:'clear'},
   {id:'screen',t:'Screen',d:'Camera, picture quality and projector',k:['cam','fx','imp','mirror','hide']},
   {id:'sound',t:'Sound',d:'Volume and voices',k:['vol','scream']},
@@ -3165,6 +3168,8 @@ function setVal(k,v){if(S[k]===v)return;S[k]=v;setSave(k);
   if(k==='vol'&&AU.master)AU.master.gain.value=S.vol;
   if(k==='mirror')applyMirror();
   if(k==='hide')tcKey=null;
+  if(k==='slowmo'&&!S.slowmo){G.slowT=0;G.slow=1}
+  if(k==='lens'&&!S.lens)for(const r of G.rag||[])r.lens=null;
   if((k==='tOp'||k==='fx')&&window.__tcReady)tcLayout();
   setSync(k)}
 // show the new value on every copy of the control (Settings screen, lobby, ⚙ panel)
@@ -3963,7 +3968,7 @@ function tdCut(A,V,td,w){const VJ=V.J;if(!VJ)return;const x=(VJ.neck.x+VJ.hip.x)
   if(A.dev==='touch')buzz(22);tdFinish(A,V,td)}
 function gfCombo(A){const now=G.t;if(!A.cmb||now-A.cmb.t>2.4)A.cmb={n:0,t:now};A.cmb.n++;A.cmb.t=now;return A.cmb.n}
 function tdFinish(A,V,td){if(V.alive)return;const n=gfCombo(A),lab=TD[td.type].lab,human=A.dev!=='bot';
-  const R=G.rag[G.rag.length-1];if(R){R.lens=null;if(S.cine>0){R.slow=.7;R.slowK=.4}}
+  const R=G.rag[G.rag.length-1];if(R){R.lens=null;if(S.slowmo){R.slow=.7;R.slowK=.4}}
   if(human)gfText(A,n>1?lab+'  ×'+n:lab,n>2?'#ffd23f':'#ffffff');
   if(human||Math.random()<.3)gfCine(A,V,td.type==='throw'||n>2)}
 // a kill while rolling, flipping, sliding or in the air, or several kills in a row, gets a style call
