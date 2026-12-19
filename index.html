@@ -1747,6 +1747,7 @@ class ImpactFX {
     this.amount = o.amount ?? 1;              // count multiplier (lower on slow devices)
     this.maxParts = o.maxParticles || 3500; this.frameBudget = o.frameBudget || 500; this._made = 0; this._thin = 1;
     this.collide = o.collide || null;         // (p, oldX, oldY, rest) -> [nx, ny] after bouncing p off the terrain, or null
+    this.keep = o.keep || null;               // (p, oldX, oldY, margin, roll): keeps dust out of the terrain (else: off the face it came from)
     this.floorY = o.floorY ?? Infinity;       // anything that falls below this is gone
     this.puffs = []; this.pieces = []; this.sparks = []; this.glows = [];
     this.shake = 0; this.t = 0;
@@ -1914,7 +1915,8 @@ class ImpactFX {
       this._puff(x + fwd * R(0, 6) * U, y - r1 * .25, [fwd * sp, -R(0, 40) * U], { kind: kind(), drag, r0: R(3, 6) * U, r1, grow: R(1.4, 2.4), life: R(1.1, 2.2) * st.life, alpha: R(.26, .46), tone, col: dust, sink: 30 * U, hug: true, fadeIn: R(.05, .2), delay: R(0, .06), pl: plane });
     }
     if (ground && q > 0 && !h.pellet) for (let i = 0, n = this._count(2.2 * st.haze * M.dustK * (C.heavy ? 1.6 : 1)); i < n; i++) { const r1 = rad(22, 36); this._puff(x + R(-14, 14) * U, y - r1 * .3, [R(-60, 60) * U + ax * 90 * U, 0], { kind: 'haze', drag: 2.2, r0: 8 * U, r1, grow: 1.1, life: R(2.4, 3.6), alpha: R(.12, .2), tone, col: dust, hug: true, fadeIn: .35, delay: R(.05, .25), turb: .5, pl: plane }); }
-    if (st.ring && !h.pellet && (C.heavy || (ground && pw >= 1.1 && q > 0))) { const tx = -ny, ty = nx, Rr = (30 + 22 * pw) * U * (1 + (C.heavy ? 1.2 : .8) * pk), life = .24;
+    // the shock ring: dust racing out along the ground (a wall gets none: up a wall it made a flat sheet)
+    if (st.ring && !h.pellet && ground && (C.heavy || (pw >= 1.1 && q > 0))) { const tx = -ny, ty = nx, Rr = (30 + 22 * pw) * U * (1 + (C.heavy ? 1.2 : .8) * pk), life = .24;
       for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) { const drag = 12 * (1 + .6 * pk), sp = Rr * drag * R(.55, 1.05), r1 = rad(6, 10); this._puff(x, y - (ground ? r1 * .3 : 0), [tx * s * sp + nx * R(0, 60) * U, ty * s * sp + ny * R(0, 60) * U], { kind: 'streak', drag, r0: 5 * U, r1, grow: 5, life: life * R(1.4, 2.4), alpha: R(.3, .5), tone, col: pale, hug: ground, fadeIn: .02, spin: 0, turb: .3, pl: plane }); } }
     if (q > 0) for (let i = 0, n = this._count(2 * dustN); i < n; i++) { const sp = R(200, 480) * U, drag = R(5, 7), r1 = rad(7, 13); let v = [-dx * sp + nx * sp * .35, -dy * sp + ny * sp * .35]; this._puff(x, y, this._capV(v, cap * .4, 0, drag), { kind: kind(), drag, r0: 3 * U, r1, life: R(.6, 1.2), alpha: R(.25, .42), tone, col: dust, hug: ground, sink: 20 * U, pl: plane }); }
 
@@ -1926,7 +1928,7 @@ class ImpactFX {
     if (h.material == 'concrete' && q > 0) for (let i = 0, n = this._count(3 * q * pel); i < n; i++) { const d = this._dir(A, .8, st, nx, ny), sp = R(150, 420) * U, drag = R(4, 6), r1 = rad(12, 20); this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], cap * .5, 0, drag), { kind: 'powder', drag, r0: 4 * U, r1, life: R(.8, 1.5), alpha: R(.3, .5), tone, col: [226, 222, 214], hug: ground, sink: 20 * U, pl: plane }); }
     if (M.soft && h.material != 'wood' && q > 0 && !h.pellet) for (let i = 0, n = this._count(6 * q * pw); i < n; i++) { const d = this._dir(A, .7, st, nx, ny), sp = R(380, 760) * U; this._piece(x, y, this._capV([d[0] * sp, d[1] * sp], capR() * .8, gG, 0, 1.1), { g: gG, rest: .15, life: R(.6, 1.1), w: R(2.6, 4.6) * U, col: piece.map(v => v * .75 | 0), spin: R(-6, 6), plane, round: true, land: this.rnd() < .4 ? dust : null }); }
     // the .50 and the gatling: a small explosion per round
-    if (C.heavy && pk > 0) {
+    if (C.heavy && pk > 0 && !(Math.abs(this.t - (this._fireT ?? -9)) < .08)) { this._fireT = this.t;   // at most about 12 a second, so a gatling doesn't make one constant fireball
       this._glowAt(x, y, 30 * U * pk, .12, [255, 170, 84], .6, { grow: 1.5 });
       for (let i = 0; i < 5; i++) { const d = this._dir(A, .8, st, nx, ny), sp = R(260, 620) * U; this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], cap * .5, 0, 9), { kind: 'streak', drag: 9, r0: 4 * U, r1: R(9, 15) * U, grow: 8, life: R(.1, .2), alpha: .8, col: [255, 150, 70], add: true, fadeIn: .01, turb: 0 }); }
       for (let i = 0, n = this._count(7 * dustN); i < n; i++) { const d = this._dir(A, 1.3, st, nx, ny), sp = R(300, 700) * U, drag = R(5, 8), r1 = rad(14, 24); this._puff(x, y, this._capV([d[0] * sp, d[1] * sp], Math.max(cap * .3, cap - r1), 0, drag), { kind: 'billow', drag, r0: 5 * U, r1, grow: 4, life: R(.9, 1.7), alpha: R(.4, .6), tone, col: dark, hug: ground, sink: 20 * U, pl: plane }); }
@@ -1967,12 +1969,14 @@ class ImpactFX {
     for (const p of this.puffs) {
       p.age += dt;
       if (p.age >= 0) {
-        const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.vy += p.sink * dt;
+        const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.vy += p.sink * dt; const ox = p.x, oy = p.y;
         const tb = p.turb * 26 * U * Math.max(0, 1 - p.age / p.life);
         p.x += (p.vx + Math.sin(p.ph + this.t * 2.1 + p.y * .02) * tb) * dt; p.y += (p.vy + Math.cos(p.ph * 1.7 + this.t * 1.7 + p.x * .02) * tb * .5) * dt;
         p.r = p.r0 + (p.r1 - p.r0) * (1 - Math.exp(-p.grow * p.age)); p.rot += p.spin * dt * Math.max(0, 1 - p.age / p.life);
         const pl = p.pl;
-        if (pl && Math.abs(p.x - pl[0]) + Math.abs(p.y - pl[1]) < H3) {   // it stays out of the face it came off; on the ground it rolls outward
+        if (this.keep) { const touch = this.keep(p, ox, oy, p.r * (p.hug ? .3 : .2), p.hug ? .6 : 0);
+          if (p.hug && !touch && p.age > .04) { p.vy += 160 * U * dt; const kk = Math.exp(-2.5 * dt); p.vx *= kk; } }   // dust rolling off a ledge slows and drops over it
+        else if (pl && Math.abs(p.x - pl[0]) + Math.abs(p.y - pl[1]) < H3) {   // it stays out of the face it came off; on the ground it rolls outward
           const m = p.r * (p.hug ? .3 : .2), d = (p.x - pl[0]) * pl[2] + (p.y - pl[1]) * pl[3];
           if (d < m) { p.x += pl[2] * (m - d); p.y += pl[3] * (m - d); const vn = p.vx * pl[2] + p.vy * pl[3];
             if (vn < 0) { const tx = -pl[3], ty = pl[2], s = Math.sign(p.vx * tx + p.vy * ty) || 1, roll = p.hug ? -vn * .6 : 0; p.vx += -vn * pl[2] + tx * s * roll; p.vy += -vn * pl[3] + ty * s * roll; } }
@@ -2079,7 +2083,21 @@ function ifxCollide(p,ox,oy,rest){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)return n
   for(const sg of near(p.x,p.y,Math.abs(mx)+Math.abs(my)+4)){if(sg.t==='oneway'&&my<0)continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);
     if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx;p.y=oy+my*tt+ny;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return [nx,ny]}}
   return null}
-IFX=new ImpactFX({figureHeight:80,collide:ifxCollide,floorY:H+40});
+// Dust against the real terrain: its centre can't pass through a surface, and it keeps a little distance (m) from a
+// face only along that face's own length, so it spills over the top of a wall and around the end of a block instead
+// of lining up on an endless invisible plane. Thin platforms let dust through. roll: how much of the push turns into
+// rolling along the surface.
+function dustKeep(p,ox,oy,m,roll){const mx=p.x-ox,my=p.y-oy,L=near(p.x,p.y,Math.max(Math.abs(mx)+Math.abs(my),m)+2);let hit=false;
+  if(mx||my)for(const sg of L){if(sg.t==='oneway')continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);
+    if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx;p.y=oy+my*tt+ny;
+      const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=vn*nx;p.vy-=vn*ny}hit=true;break}}
+  if(m>0)for(const sg of L){if(sg.t==='oneway')continue;const ex=sg.x2-sg.x1,ey=sg.y2-sg.y1,L2=ex*ex+ey*ey;if(!L2)continue;
+    const t=((p.x-sg.x1)*ex+(p.y-sg.y1)*ey)/L2;if(t<0||t>1)continue;
+    let nx=sg.nx,ny=sg.ny,d=(p.x-sg.x1)*nx+(p.y-sg.y1)*ny;if(d<0){nx=-nx;ny=-ny;d=-d}
+    if(d<m){p.x+=nx*(m-d);p.y+=ny*(m-d);const vn=p.vx*nx+p.vy*ny;
+      if(vn<0){const tx=-ny,ty=nx,sd=Math.sign(p.vx*tx+p.vy*ty)||1,rl=roll?-vn*roll:0;p.vx+=-vn*nx+tx*sd*rl;p.vy+=-vn*ny+ty*sd*rl}hit=true}}
+  return hit}
+IFX=new ImpactFX({figureHeight:80,collide:ifxCollide,keep:dustKeep,floorY:H+40});
 // Effects quality sets how much: Ultra = the full effect, High = lighter, Low = small and few (also when the glow was dropped for speed)
 IFX.slow=0;   // share of recent frames slower than 24 ms (kept up to date by the frame loop)
 function ifxQuality(){const q=bloomOK===false?Math.min(S.fx,1):S.fx,k=1-.55*clamp((IFX.slow-.25)/.5,0,1);   // many slow frames: smaller and fewer hits
@@ -2141,7 +2159,7 @@ function bloodVaporOld(x,y,ux,uy,o,w,k=1){if(!S.blood||!w)return;
   for(let i=0;i<nH;i++){const a=A+rnd(-1.1,1.1),v=rnd(30,110),L=rnd(2.4,3.6);
     G.pts.push({k:'ihaze',x:x+ux*6,y:y+uy*6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:2.4,r0:6,r1:rnd(26,46)*(.8+.25*pw),r:6,gr:rnd(.9,1.5),age:0,life:L,max:L,al:rnd(.14,.22),v:(Math.random()*4)|0,bs:S2,pl,g:8,tb:14,sw:rnd(0,7),dl:rnd(.03,.1)})}
 }
-function impactOld(x,y,nx,ny,ux,uy,w,kd=1,kp=1){
+function impactOld(x,y,nx,ny,ux,uy,w,kd=1,kp=1,dk=.3,mix=false){
   if(nx*ux+ny*uy>0){nx=-nx;ny=-ny}                       // always the face the bullet hit
   const q=S.fx===0?.35:S.fx===1?.7:1,cap=(S.fx===2?300:S.fx===1?180:90)*(bloomOK||S.fx<2?1:.6),thr=clamp(1-((G.ipN||0)-cap*.55)/(cap*.45),.1,1)*(w.spin?.5:1),pel=w.pel?1:0,auto=w.auto?1:0;
   const pw=w.c==='R'?(w.spin?1.5:2.1):w.c==='O'?1.15:w.c==='G'?.85:.75,col=TC[w.c]||'#ffffff';
@@ -2154,7 +2172,7 @@ function impactOld(x,y,nx,ny,ux,uy,w,kd=1,kp=1){
   const nJ=Math.round((6+6*pw)*q*thr*(pel?.32:1)*(auto?.8:1)*kd),vmax=650+250*pw;
   for(let i=0;i<nJ;i++){const core=Math.random()<.7,a=out(A0+gs()*(core?.42:1.1)),v=vmax*Math.pow(rnd(.3,1),.8)*(core?1:.6),L=rnd(.9,2.1)*(.85+.2*pw);
     G.pts.push({k:'ipuff',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(4.2,6.5),r0:rnd(2.5,5),r1:rnd(14,30)*(.75+.35*pw),r:3,gr:rnd(1.6,3),age:0,
-      life:L,max:L,al:rnd(.25,.5)*(core?1:.75),v:(Math.random()*4)|0,dk:Math.random()<.3,pl,g:rnd(8,26),tb:rnd(6,20),sw:rnd(0,7),dl:rnd(0,.06)+(core?0:.025)})}
+      life:L,max:L,al:rnd(.25,.5)*(core?1:.75),v:(Math.random()*4)|0,dk:Math.random()<dk,pl,g:rnd(8,26),tb:rnd(6,20),sw:rnd(0,7),dl:rnd(0,.06)+(core?0:.025)})}
   // a slow haze that hangs in the air the longest
   const nH=Math.round((2+1.5*pw)*q*thr*(pel?.25:1)*kd);
   for(let i=0;i<nH;i++){const a=out(N0+rnd(-1.3,1.3)),v=rnd(30,140),L=rnd(2.2,3.6);
@@ -2168,10 +2186,10 @@ function impactOld(x,y,nx,ny,ux,uy,w,kd=1,kp=1){
   for(let i=0;i<nS;i++){const a=out(A0+gs()*.9),v=rnd(300,1100),L=rnd(.16,.4);G.pts.push({k:'ispk',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:L,max:L,col:Math.random()<.5?'#fff3b0':col})}
   if(S.fx>=1){const nsh=Math.round((w.c==='R'?6:pel?(Math.random()<.3?1:0):2)*kp);for(let i=0;i<nsh;i++){const a=out(A0+rnd(-.9,.9)),v=rnd(150,520);G.pts.push({k:'shard',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rnd(.5,1.1),max:1.1,a:rnd(0,7),va:rnd(-22,22),sz:rnd(2,4.5)})}}
   // flash: rays only on the open side of the surface
-  if(!pel||Math.random()<.45){const rays=[];for(let i=0;i<5;i++)rays.push(out(A0+(i-2)*.36+rnd(-.12,.12)));const L=.07+.02*pw;G.pts.push({k:'iflash',x:X,y:Y,n:N0,rays,life:L,max:L,sz:.8+.45*pw,col})}
-  if(pw>=1.4)G.pts.push({k:'iring',x:X,y:Y,a:N0,life:.24,max:.24,r:30+22*pw});
+  if(!pel&&!(mix&&auto&&Math.random()<.5)||pel&&Math.random()<.45){const rays=[];for(let i=0;i<5;i++)rays.push(out(A0+(i-2)*.36+rnd(-.12,.12)));const L=.07+.02*pw;G.pts.push({k:'iflash',x:X,y:Y,n:N0,rays,life:L,max:L,sz:.8+.45*pw,col})}
+  if(pw>=1.4&&!(mix&&auto&&Math.abs(G.t-(G.ipRing??-9))<.25)){G.ipRing=G.t;G.pts.push({k:'iring',x:X,y:Y,a:N0,life:.24,max:.24,r:30+22*pw})}   // a fast gun: a ring now and then, not a stack of them
   if(!pel||Math.random()<.3)G.pts.push({k:'hot',x:x+nx*1.5,y:y+ny*1.5,life:w.c==='R'?.7:.4,max:w.c==='R'?.7:.4,r:w.c==='R'?8:4.5,col});
-  if(!pel||Math.random()<.2)G.pts.push({k:'light',x:x+nx*10,y:y+ny*10,life:.12,max:.12,col,r:w.c==='R'?130:70,i:.45});
+  if((!pel||Math.random()<.2)&&!(Math.abs(G.t-(G.ipLight??-9))<.09)){G.ipLight=G.t;G.pts.push({k:'light',x:x+nx*10,y:y+ny*10,life:.12,max:.12,col,r:w.c==='R'?130:70,i:auto?.3:.45})}   // a fast gun doesn't keep the wall lit up
 }
 // Screen > Bullet impacts: 0 Both (the default), 1 New (ImpactFX only), 2 Classic (the first version only).
 // Both: ImpactFX's dust, debris and variety, with the classic neon flash, glowing spot, light and sparks in the gun's
@@ -2184,7 +2202,7 @@ function impactFX(x,y,nx,ny,ux,uy,w,seg){
   if(nx*ux+ny*uy>0){nx=-nx;ny=-ny}                       // always the face the bullet hit
   const st=S.imp|0;
   if(st!==2&&IFX){ifxQuality();if(!st)IFX.amount*=.8;IFX.impact({x,y,dx:ux,dy:uy,nx,ny,material:ifxMat(seg),caliber:ifxCal(w),pellet:!!w.pel})}
-  if(st!==1)impactOld(x,y,nx,ny,ux,uy,w,st?1:.5,st?1:.4);
+  if(st!==1)impactOld(x,y,nx,ny,ux,uy,w,st?1:w.auto?.3:.5,st?1:.4,st?.3:w.auto?.55:.4,!st);
   if(S.fx>=1&&Math.random()<(w.auto?.35:.8))crack(x,y,{nx,ny},w.c==='R'?8:5);
 }
 function crack(x,y,sg,len){ // a small chipped scar on the surface itself
@@ -2495,9 +2513,9 @@ function updPts(dt){let ns=0,ipn=0;
       if(Math.random()<.35)G.pts.push({k:'spark',x:p.x,y:p.y,vx:rnd(-30,30),vy:rnd(-30,30),life:.15,max:.15,col:'#ff8c1a',g:0});continue}
     if(p.k==='fire'){if(p.dl>0){p.dl-=dt;p.life+=dt;continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.2,dt);p.vy=p.vy*Math.pow(.2,dt)-30*dt;continue}
     if(p.k==='chute'){p.vy+=80*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=dt*.8;continue}
-    if(p.k==='ipuff'||p.k==='ihaze'){ipn++;if(p.dl>0){p.dl-=dt;p.life+=dt;continue}p.age+=dt;const e=Math.exp(-p.dr*dt);p.vx*=e;p.vy*=e;p.vy+=p.g*dt;
+    if(p.k==='ipuff'||p.k==='ihaze'){ipn++;if(p.dl>0){p.dl-=dt;p.life+=dt;continue}p.age+=dt;const e=Math.exp(-p.dr*dt);p.vx*=e;p.vy*=e;p.vy+=p.g*dt;const ox=p.x,oy=p.y;
       p.x+=p.vx*dt+Math.sin(p.age*1.7+p.sw)*p.tb*dt;p.y+=p.vy*dt+Math.cos(p.age*1.3+p.sw)*p.tb*.6*dt;p.r=p.r1-(p.r1-p.r0)*Math.exp(-p.age*p.gr);
-      const pl=p.pl,d=(p.x-pl[0])*pl[2]+(p.y-pl[1])*pl[3],m=p.r*.45;if(d<m){p.x+=pl[2]*(m-d);p.y+=pl[3]*(m-d);const vn=p.vx*pl[2]+p.vy*pl[3];if(vn<0){p.vx-=vn*pl[2]*1.3;p.vy-=vn*pl[3]*1.3}}
+      dustKeep(p,ox,oy,p.r*.45,0);   // the real terrain, not an endless plane through the face it came off
       continue}
     if(p.k==='igrit'||p.k==='ispk'||p.k==='spark'){const ox=p.x,oy=p.y;p.vy+=(p.k==='spark'?(p.g||0):p.k==='ispk'?900:1500)*dt;if(p.k!=='spark')p.vx*=Math.pow(.55,dt);p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;
       sweepBounce(p,ox,oy,.3,1);if(p.y>H+20)p.life=0;continue}
