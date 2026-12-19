@@ -1620,9 +1620,10 @@ function fire(c,w,it){
   const mc=w.c==='X'?'#bffcff':TC[w.c],big=w.c==='R'||w.pel||w.rocket;
   // muzzle jet: 1.5x flash length, 1.5x fragments and smoke, 1.5x reach
   G.pts.push({k:'flash',x:ox,y:oy,a:base,life:.065,max:.065,col:mc,sz:w.c==='R'?1.9:w.pel?1.6:1,jet:1.5});
-  if(!w.auto||Math.random()<.35)G.pts.push({k:'light',x:ox,y:oy,life:.095,max:.095,col:mc,r:big?260:160,i:big?.58:.42});
+  if(!w.auto||Math.random()<.35)G.pts.push({k:'light',x:ox,y:oy,life:.095,max:.095,col:mc,r:(big?260:160)*(w.auto?.65:1),i:(big?.58:.42)*(w.auto?.7:1)});
   for(let i=0;i<(big?14:6);i++){const sa=base+rnd(-.42,.42)*(Math.random()<.7?.6:1);const v=rnd(350,1250);G.pts.push({k:'spark',x:ox,y:oy,vx:Math.cos(sa)*v,vy:Math.sin(sa)*v,life:rnd(.1,.29),max:.29,col:Math.random()<.5?'#fff3b0':mc,g:300})}
-  for(let i=0;i<((G.smokeN||0)>260?1:big?8:3);i++){const d=rnd(3,25);G.pts.push({k:'smoke',x:ox+Math.cos(base)*d,y:oy+Math.sin(base)*d,vx:Math.cos(base)*rnd(30,140)+rnd(-18,18),vy:Math.sin(base)*rnd(30,140)-rnd(10,45),life:rnd(.55,1.2),max:1.2,sz:rnd(3,big?10:6.5)})}
+  const nSm=(G.smokeN||0)>260?1:w.auto?(big?2:1)+(Math.random()<.5?1:0):big?8:3;   // gun smoke: a fast gun puffs a little each round, not a thick cloud
+  for(let i=0;i<nSm;i++){const d=rnd(3,25);G.pts.push({k:'smoke',x:ox+Math.cos(base)*d,y:oy+Math.sin(base)*d,vx:Math.cos(base)*rnd(30,140)+rnd(-18,18),vy:Math.sin(base)*rnd(30,140)-rnd(10,45),life:rnd(.55,1.2),max:1.2,sz:rnd(3,big?(w.auto?7:10):6.5),a0:w.auto?.5:.8})}
   if(!w.rocket&&w.c!=='X'){const ea=base-c.face*1.9,gp=J.gun||J.mz;G.pts.push({k:'shell',x:gp.x,y:gp.y,vx:Math.cos(ea)*rnd(120,220)+c.vx*.5,vy:Math.sin(ea)*rnd(120,220)-120,life:2.5,max:2.5,a:0,va:rnd(-20,20),col:w.pel?'#d33':'#d9b24a'})}
   if(w.c==='R'||w.rocket)G.shake=Math.max(G.shake,w.spin?2:7);
 }
@@ -1842,7 +1843,7 @@ class ImpactFX {
     if (!this._room()) return;
     const set = this.atlas.kinds[o.kind || 'billow'];
     this.puffs.push({ x, y, vx: v[0], vy: v[1], drag: o.drag, r0: o.r0, r1: o.r1, r: o.r0, grow: o.grow || 2.4, life: o.life, age: -(o.delay || 0), a: o.alpha * (o.tone || 1), tex: this._tint(o.col), sink: o.sink || 0, k: set[(this.rnd() * set.length) | 0],
-      rot: (this.rnd() - .5) * .6, spin: (this.rnd() - .5) * (o.spin ?? 1.6) * .3, flip: this.rnd() < .5 ? -1 : 1, fin: o.fadeIn ?? .06, hug: !!o.hug, add: !!o.add, ph: this.rnd() * 6.283, turb: o.turb ?? 1, f0: (this.rnd() * 2) | 0, pl: o.pl || null });
+      rot: (this.rnd() - .5) * .6, rise: o.rise ?? (this._rise && !o.add ? this._r(6, 20) * (o.hug ? .4 : o.kind == 'haze' ? .6 : 1) : 0), spin: (this.rnd() - .5) * (o.spin ?? 1.6) * .3, flip: this.rnd() < .5 ? -1 : 1, fin: o.fadeIn ?? .06, hug: !!o.hug, add: !!o.add, ph: this.rnd() * 6.283, turb: o.turb ?? 1, f0: (this.rnd() * 2) | 0, pl: o.pl || null });
   }
   _piece(x, y, v, o) {
     if (!this._room()) return;
@@ -1972,9 +1973,10 @@ class ImpactFX {
         const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.vy += p.sink * dt; const ox = p.x, oy = p.y;
         const tb = p.turb * 26 * U * Math.max(0, 1 - p.age / p.life);
         p.x += (p.vx + Math.sin(p.ph + this.t * 2.1 + p.y * .02) * tb) * dt; p.y += (p.vy + Math.cos(p.ph * 1.7 + this.t * 1.7 + p.x * .02) * tb * .5) * dt;
+        if (p.rise) p.y -= p.rise * U * Math.min(1, p.age * 2.5) * dt;   // after the burst it drifts up
         p.r = p.r0 + (p.r1 - p.r0) * (1 - Math.exp(-p.grow * p.age)); p.rot += p.spin * dt * Math.max(0, 1 - p.age / p.life);
         const pl = p.pl;
-        if (this.keep) { const touch = this.keep(p, ox, oy, p.r * (p.hug ? .3 : .2), p.hug ? .6 : 0);
+        if (this.keep) { const touch = this.keep(p, ox, oy, p.r * (p.hug ? .45 : .7), p.hug ? .6 : 0, dt);
           if (p.hug && !touch && p.age > .04) { p.vy += 160 * U * dt; const kk = Math.exp(-2.5 * dt); p.vx *= kk; } }   // dust rolling off a ledge slows and drops over it
         else if (pl && Math.abs(p.x - pl[0]) + Math.abs(p.y - pl[1]) < H3) {   // it stays out of the face it came off; on the ground it rolls outward
           const m = p.r * (p.hug ? .3 : .2), d = (p.x - pl[0]) * pl[2] + (p.y - pl[1]) * pl[3];
@@ -2071,7 +2073,7 @@ ImpactFX.MAT = {
 };
 ImpactFX.CAL = {
   pistol: { pw: .75, cap: .7 }, smg: { pw: .85, cap: .7 }, rifle: { pw: 1.15, cap: .9 }, shotgun: { pw: 1.15, cap: .9 },
-  mg: { pw: 1.15, cap: .9 }, m2: { pw: 2.1, cap: 1.5, heavy: true }, gatling: { pw: 1.8, cap: 1.5, heavy: true },
+  mg: { pw: 1.15, cap: .9 }, m2: { pw: 2.1, cap: 1.5, heavy: true }, gatling: { pw: 1.3, cap: 1 },
 };
 ImpactFX.BLOOD = { human: [[222, 48, 56], [246, 110, 118], [160, 26, 36]], zombie: [[160, 64, 38], [186, 96, 64], [108, 38, 22]] };   // a little brighter than the original: the arena is black
 // ---- fitting it to this game ----
@@ -2079,23 +2081,25 @@ const IFX_SURF={ice:'ice',bounce:'metal',oneway:'metal'};   // what each kind of
 function ifxMat(seg){const t=seg&&seg.t;return (t&&IFX_SURF[t])||(curMap&&curMap.mat)||'concrete'}
 function ifxCal(w){if(!w||w.melee)return 'rifle';if(w.pel)return 'shotgun';if(w.spin)return 'gatling';if(w.sv>=5)return 'm2';if(w.id==='mg'||w.n==='M249 MG')return 'mg';
   return w.c==='G'?'smg':w.c==='Y'?(w.d>=40?'rifle':'pistol'):'rifle'}
-function ifxCollide(p,ox,oy,rest){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)return null;   // like sweepBounce, but it says which way the surface faces
-  for(const sg of near(p.x,p.y,Math.abs(mx)+Math.abs(my)+4)){if(sg.t==='oneway'&&my<0)continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);
-    if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx;p.y=oy+my*tt+ny;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return [nx,ny]}}
-  return null}
+function ifxCollide(p,ox,oy,rest){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)return null;let bt=2,sg=null;   // like sweepBounce, but it says which way the surface faces
+  for(const g of near(p.x,p.y,Math.abs(mx)+Math.abs(my)+4)){if(g.t==='oneway'&&my<0)continue;const tt=raySeg(ox,oy,mx,my,g.x1,g.y1,g.x2,g.y2);if(tt>=0&&tt<bt){bt=tt;sg=g}}
+  if(!sg)return null;let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*bt+nx;p.y=oy+my*bt+ny;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return [nx,ny]}
 // Dust against the real terrain: its centre can't pass through a surface, and it keeps a little distance (m) from a
 // face only along that face's own length, so it spills over the top of a wall and around the end of a block instead
 // of lining up on an endless invisible plane. Thin platforms let dust through. roll: how much of the push turns into
 // rolling along the surface.
-function dustKeep(p,ox,oy,m,roll){const mx=p.x-ox,my=p.y-oy,L=near(p.x,p.y,Math.max(Math.abs(mx)+Math.abs(my),m)+2);let hit=false;
-  if(mx||my)for(const sg of L){if(sg.t==='oneway')continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);
-    if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx;p.y=oy+my*tt+ny;
-      const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=vn*nx;p.vy-=vn*ny}hit=true;break}}
-  if(m>0)for(const sg of L){if(sg.t==='oneway')continue;const ex=sg.x2-sg.x1,ey=sg.y2-sg.y1,L2=ex*ex+ey*ey;if(!L2)continue;
+function dustKeep(p,ox,oy,m,roll,dt=1/60){const mx=p.x-ox,my=p.y-oy,L=near(p.x,p.y,Math.max(Math.abs(mx)+Math.abs(my),m)+2);let hit=false;
+  if(mx||my){let bt=2,bs=null;for(const sg of L){if(sg.t==='oneway')continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);if(tt>=0&&tt<bt){bt=tt;bs=sg}}
+    if(bs){let nx=bs.nx,ny=bs.ny;if((ox-bs.x1)*nx+(oy-bs.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*bt+nx;p.y=oy+my*bt+ny;
+      const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=vn*nx;p.vy-=vn*ny}if(!roll){p.vx*=.6;p.vy*=.6}hit=true}}
+  if(m>0){const fr=Math.exp(-8*dt);
+   for(const sg of L){if(sg.t==='oneway')continue;const ex=sg.x2-sg.x1,ey=sg.y2-sg.y1,L2=ex*ex+ey*ey;if(!L2)continue;
     const t=((p.x-sg.x1)*ex+(p.y-sg.y1)*ey)/L2;if(t<0||t>1)continue;
     let nx=sg.nx,ny=sg.ny,d=(p.x-sg.x1)*nx+(p.y-sg.y1)*ny;if(d<0){nx=-nx;ny=-ny;d=-d}
-    if(d<m){p.x+=nx*(m-d);p.y+=ny*(m-d);const vn=p.vx*nx+p.vy*ny;
-      if(vn<0){const tx=-ny,ty=nx,sd=Math.sign(p.vx*tx+p.vy*ty)||1,rl=roll?-vn*roll:0;p.vx+=-vn*nx+tx*sd*rl;p.vy+=-vn*ny+ty*sd*rl}hit=true}}
+    if(d<m){p.x+=nx*(m-d);p.y+=ny*(m-d);const vn=p.vx*nx+p.vy*ny,tx=-ny,ty=nx,vt=p.vx*tx+p.vy*ty;
+      if(roll){if(vn<0){const sd=Math.sign(vt)||1,rl=-vn*roll;p.vx+=-vn*nx+tx*sd*rl;p.vy+=-vn*ny+ty*sd*rl}}
+      else{const vo=Math.max(0,vn)+30*dt;p.vx=tx*vt*fr+nx*vo;p.vy=ty*vt*fr+ny*vo}   // brakes along the face, drifts off it
+      hit=true}}}
   return hit}
 IFX=new ImpactFX({figureHeight:80,collide:ifxCollide,keep:dustKeep,floorY:H+40});
 // Effects quality sets how much: Ultra = the full effect, High = lighter, Low = small and few (also when the glow was dropped for speed)
@@ -2134,7 +2138,7 @@ function drawDustLayer(){
   for(const p of G.pts){const k=p.k;
     if(k==='ipuff'||k==='ihaze'){if(p.dl>0)continue;const age=p.max-p.life,u=1-p.life/p.max,al=p.al*Math.min(1,age*14)*Math.pow(Math.max(0,1-u),1.35);if(al<.008)continue;
       const r=p.r*2.3;g.globalAlpha=Math.min(1,al);g.drawImage((p.bs||(p.dk?SPR.dustD:SPR.dust))[p.v],p.x-r,p.y-r,r*2,r*2)}
-    else if(k==='smoke'){const a=clamp(p.life/p.max,0,1),r=p.sz*2.4;g.globalAlpha=Math.min(1,a*(p.dark?1.1:.9));g.drawImage((p.dark?SPR.dark:SPR.smoke)[p.v||0],p.x-r,p.y-r,r*2,r*2)}
+    else if(k==='smoke'){const a=clamp(p.life/p.max,0,1),r=p.sz*2.4;g.globalAlpha=Math.min(1,a*(p.dark?1.1:.9)*(p.a0||1));g.drawImage((p.dark?SPR.dark:SPR.smoke)[p.v||0],p.x-r,p.y-r,r*2,r*2)}
     else if(k==='dust'){const a=clamp(p.life/p.max,0,1),r=10*(1.6-a);g.globalAlpha=a*.6;g.drawImage(SPR.smoke[1],p.x-r,p.y-r,r*2,r*2)}}
   if(ib)IFX.drawDust(g,DLB);
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-out';g.drawImage(DMASK,bx,by,bw,bh,bx,by,bw,bh);g.globalCompositeOperation='source-over';
@@ -2172,11 +2176,11 @@ function impactOld(x,y,nx,ny,ux,uy,w,kd=1,kp=1,dk=.3,mix=false){
   const nJ=Math.round((6+6*pw)*q*thr*(pel?.32:1)*(auto?.8:1)*kd),vmax=650+250*pw;
   for(let i=0;i<nJ;i++){const core=Math.random()<.7,a=out(A0+gs()*(core?.42:1.1)),v=vmax*Math.pow(rnd(.3,1),.8)*(core?1:.6),L=rnd(.9,2.1)*(.85+.2*pw);
     G.pts.push({k:'ipuff',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:rnd(4.2,6.5),r0:rnd(2.5,5),r1:rnd(14,30)*(.75+.35*pw),r:3,gr:rnd(1.6,3),age:0,
-      life:L,max:L,al:rnd(.25,.5)*(core?1:.75),v:(Math.random()*4)|0,dk:Math.random()<dk,pl,g:rnd(8,26),tb:rnd(6,20),sw:rnd(0,7),dl:rnd(0,.06)+(core?0:.025)})}
+      life:L,max:L,al:rnd(.25,.5)*(core?1:.75),v:(Math.random()*4)|0,dk:Math.random()<dk,pl,g:rnd(2,8),rs:rnd(8,24),tb:rnd(6,20),sw:rnd(0,7),dl:rnd(0,.06)+(core?0:.025)})}
   // a slow haze that hangs in the air the longest
   const nH=Math.round((2+1.5*pw)*q*thr*(pel?.25:1)*kd);
   for(let i=0;i<nH;i++){const a=out(N0+rnd(-1.3,1.3)),v=rnd(30,140),L=rnd(2.2,3.6);
-    G.pts.push({k:'ihaze',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:2.4,r0:8,r1:rnd(28,50)*(.8+.25*pw),r:8,gr:rnd(.9,1.6),age:0,life:L,max:L,al:rnd(.1,.18),v:(Math.random()*4)|0,dk:Math.random()<.4,pl,g:-5,tb:18,sw:rnd(0,7),dl:rnd(.04,.14)})}
+    G.pts.push({k:'ihaze',x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,dr:2.4,r0:8,r1:rnd(28,50)*(.8+.25*pw),r:8,gr:rnd(.9,1.6),age:0,life:L,max:L,al:rnd(.1,.18),v:(Math.random()*4)|0,dk:Math.random()<.4,pl,g:-3,rs:rnd(5,12),tb:18,sw:rnd(0,7),dl:rnd(.04,.14)})}
   // grit: chips that fly out, fall and bounce off the terrain
   const nG=Math.round((5+5*pw)*q*thr*(pel?.3:1)*(auto?.75:1)*kp);
   for(let i=0;i<nG;i++){const a=out(A0+gs()*1.1),v=rnd(220,950)*(.6+.25*pw),r=Math.random(),L=rnd(.45,1.1);
@@ -2188,8 +2192,8 @@ function impactOld(x,y,nx,ny,ux,uy,w,kd=1,kp=1,dk=.3,mix=false){
   // flash: rays only on the open side of the surface
   if(!pel&&!(mix&&auto&&Math.random()<.5)||pel&&Math.random()<.45){const rays=[];for(let i=0;i<5;i++)rays.push(out(A0+(i-2)*.36+rnd(-.12,.12)));const L=.07+.02*pw;G.pts.push({k:'iflash',x:X,y:Y,n:N0,rays,life:L,max:L,sz:.8+.45*pw,col})}
   if(pw>=1.4&&!(mix&&auto&&Math.abs(G.t-(G.ipRing??-9))<.25)){G.ipRing=G.t;G.pts.push({k:'iring',x:X,y:Y,a:N0,life:.24,max:.24,r:30+22*pw})}   // a fast gun: a ring now and then, not a stack of them
-  if(!pel||Math.random()<.3)G.pts.push({k:'hot',x:x+nx*1.5,y:y+ny*1.5,life:w.c==='R'?.7:.4,max:w.c==='R'?.7:.4,r:w.c==='R'?8:4.5,col});
-  if((!pel||Math.random()<.2)&&!(Math.abs(G.t-(G.ipLight??-9))<.09)){G.ipLight=G.t;G.pts.push({k:'light',x:x+nx*10,y:y+ny*10,life:.12,max:.12,col,r:w.c==='R'?130:70,i:auto?.3:.45})}   // a fast gun doesn't keep the wall lit up
+  if((!pel||Math.random()<.3)&&!(auto&&Math.random()<.5)){const hl=auto?.3:w.c==='R'?.7:.4;G.pts.push({k:'hot',x:x+nx*1.5,y:y+ny*1.5,life:hl,max:hl,r:auto?4.5:w.c==='R'?8:4.5,col})}
+  if((!pel||Math.random()<.2)&&!(Math.abs(G.t-(G.ipLight??-9))<.09)){G.ipLight=G.t;G.pts.push({k:'light',x:x+nx*10,y:y+ny*10,life:.12,max:.12,col,r:(w.c==='R'?130:70)*(auto?.7:1),i:auto?.22:.45})}   // a fast gun doesn't keep the wall lit up
 }
 // Screen > Bullet impacts: 0 Both (the default), 1 New (ImpactFX only), 2 Classic (the first version only).
 // Both: ImpactFX's dust, debris and variety, with the classic neon flash, glowing spot, light and sparks in the gun's
@@ -2201,11 +2205,11 @@ function bloodVapor(x,y,ux,uy,o,w,thru){if(!S.blood||!w)return;const st=S.imp|0;
 function impactFX(x,y,nx,ny,ux,uy,w,seg){
   if(nx*ux+ny*uy>0){nx=-nx;ny=-ny}                       // always the face the bullet hit
   const st=S.imp|0;
-  if(st!==2&&IFX){ifxQuality();if(!st)IFX.amount*=.8;IFX.impact({x,y,dx:ux,dy:uy,nx,ny,material:ifxMat(seg),caliber:ifxCal(w),pellet:!!w.pel})}
+  if(st!==2&&IFX){ifxQuality();if(!st)IFX.amount*=.8;IFX._rise=1;IFX.impact({x,y,dx:ux,dy:uy,nx,ny,material:ifxMat(seg),caliber:ifxCal(w),pellet:!!w.pel});IFX._rise=0}
   if(st!==1)impactOld(x,y,nx,ny,ux,uy,w,st?1:w.auto?.3:.5,st?1:.4,st?.3:w.auto?.55:.4,!st);
-  if(S.fx>=1&&Math.random()<(w.auto?.35:.8))crack(x,y,{nx,ny},w.c==='R'?8:5);
+  if(S.fx>=1&&Math.random()<(w.auto?.25:.8))crack(x,y,{nx,ny},w.c==='R'&&!w.auto?8:5);
 }
-function crack(x,y,sg,len){ // a small chipped scar on the surface itself
+function crack(x,y,sg,len){const C=G.crk||(G.crk=[]);for(const c of C)if(Math.abs(c[0]-x)+Math.abs(c[1]-y)<8)return;C.push([x,y]);if(C.length>40)C.shift(); // a small chipped scar on the surface itself
   const tx=-sg.ny,ty=sg.nx;dctx.save();dctx.strokeStyle='rgba(210,235,255,.3)';dctx.lineWidth=.9;dctx.beginPath();
   for(let i=0;i<3;i++){const sd=rnd(-1,1)*len*.5,dp=rnd(.5,2.2);dctx.moveTo(x+tx*sd*.3,y+ty*sd*.3);dctx.lineTo(x+tx*sd-sg.nx*dp,y+ty*sd-sg.ny*dp)}
   dctx.stroke();dctx.fillStyle='rgba(255,255,255,.3)';dctx.beginPath();dctx.arc(x-sg.nx*.8,y-sg.ny*.8,1.1,0,7);dctx.fill();dctx.restore()}
@@ -2488,10 +2492,9 @@ function updRag(dt0){
   }
 }
 function wake(R){R.sleep=0}
-function sweepBounce(p,ox,oy,rest,pad){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)return false;
-  for(const sg of near(p.x,p.y,Math.abs(mx)+Math.abs(my)+4)){if(sg.t==='oneway'&&my<0)continue;const tt=raySeg(ox,oy,mx,my,sg.x1,sg.y1,sg.x2,sg.y2);
-    if(tt>=0){let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*tt+nx*pad;p.y=oy+my*tt+ny*pad;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return true}}
-  return false}
+function sweepBounce(p,ox,oy,rest,pad){const mx=p.x-ox,my=p.y-oy;if(!mx&&!my)return false;let bt=2,sg=null;   // the nearest surface on its way (at a corner there are two)
+  for(const g of near(p.x,p.y,Math.abs(mx)+Math.abs(my)+4)){if(g.t==='oneway'&&my<0)continue;const tt=raySeg(ox,oy,mx,my,g.x1,g.y1,g.x2,g.y2);if(tt>=0&&tt<bt){bt=tt;sg=g}}
+  if(!sg)return false;let nx=sg.nx,ny=sg.ny;if((ox-sg.x1)*nx+(oy-sg.y1)*ny<0){nx=-nx;ny=-ny}p.x=ox+mx*bt+nx*pad;p.y=oy+my*bt+ny*pad;const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx=(p.vx-2*vn*nx)*rest;p.vy=(p.vy-2*vn*ny)*rest}return true}
 function updPts(dt){let ns=0,ipn=0;
   if(IFX){ifxFrame();IFX.update(dt);if(IFX.shake>.4)G.shake=Math.max(G.shake,IFX.shake*.5)}
   const fade=S.fade===1?1:0;
@@ -2514,8 +2517,8 @@ function updPts(dt){let ns=0,ipn=0;
     if(p.k==='fire'){if(p.dl>0){p.dl-=dt;p.life+=dt;continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.2,dt);p.vy=p.vy*Math.pow(.2,dt)-30*dt;continue}
     if(p.k==='chute'){p.vy+=80*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=dt*.8;continue}
     if(p.k==='ipuff'||p.k==='ihaze'){ipn++;if(p.dl>0){p.dl-=dt;p.life+=dt;continue}p.age+=dt;const e=Math.exp(-p.dr*dt);p.vx*=e;p.vy*=e;p.vy+=p.g*dt;const ox=p.x,oy=p.y;
-      p.x+=p.vx*dt+Math.sin(p.age*1.7+p.sw)*p.tb*dt;p.y+=p.vy*dt+Math.cos(p.age*1.3+p.sw)*p.tb*.6*dt;p.r=p.r1-(p.r1-p.r0)*Math.exp(-p.age*p.gr);
-      dustKeep(p,ox,oy,p.r*.45,0);   // the real terrain, not an endless plane through the face it came off
+      p.x+=p.vx*dt+Math.sin(p.age*1.7+p.sw)*p.tb*dt;p.y+=p.vy*dt+Math.cos(p.age*1.3+p.sw)*p.tb*.6*dt-(p.rs||0)*Math.min(1,p.age*2.5)*dt;p.r=p.r1-(p.r1-p.r0)*Math.exp(-p.age*p.gr);
+      dustKeep(p,ox,oy,p.r*.75,0,dt);   // the real terrain, not an endless plane through the face it came off
       continue}
     if(p.k==='igrit'||p.k==='ispk'||p.k==='spark'){const ox=p.x,oy=p.y;p.vy+=(p.k==='spark'?(p.g||0):p.k==='ispk'?900:1500)*dt;if(p.k!=='spark')p.vx*=Math.pow(.55,dt);p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;
       sweepBounce(p,ox,oy,.3,1);if(p.y>H+20)p.life=0;continue}
@@ -2567,7 +2570,7 @@ function startRange(){G.fromEditor=false;startMatch(RANGE_MAP,'range')}
 function startMatch(map,modeOv){
   if(map)lastModeOv=modeOv||null;
   auInit();lastMapObj=map||lastMapObj;curMap=clone(lastMapObj);buildTerrain(curMap);buildRects(curMap);dctx.clearRect(0,0,W,H);
-  Object.assign(G,{drips:[],stx:[],chars:[],rag:[],pts:[],trc:[],crates:[],rockets:[],feed:[],msg:null,t:0,slow:1,slowT:0,shake:0,mode:selMode,wave:0,toSpawn:0,spawnT:0,interT:2,crateT:4,over:false,teamScore:[0,0],winner:null});
+  Object.assign(G,{crk:[],drips:[],stx:[],chars:[],rag:[],pts:[],trc:[],crates:[],rockets:[],feed:[],msg:null,t:0,slow:1,slowT:0,shake:0,mode:selMode,wave:0,toSpawn:0,spawnT:0,interT:2,crateT:4,over:false,teamScore:[0,0],winner:null});
   if(lastModeOv)G.mode=lastModeOv;G.range=G.mode==='range';G.respQ=[];G.devSlow=false;G.showHit=false;
   let pi=0;
   if(G.range){const s0=slots[0];const c=mkChar({dev:s0.dev==='off'||s0.dev==='bot'?'kb1':s0.dev,team:0,name:'P1',col:s0.col,slot:0});G.chars.push(c);respawn(c);resetDummies();
@@ -2899,9 +2902,15 @@ function drawPts(){
 // ---------- bloom: neon glow around everything bright (black background = only lit things glow) ----------
 const BL1=document.createElement('canvas'),BL2=document.createElement('canvas');BL1.width=W/4;BL1.height=H/4;BL2.width=W/8;BL2.height=H/8;
 const bl1=BL1.getContext('2d'),bl2=BL2.getContext('2d');let bloomOK=true,slowT=0,fxToast=0;
+const BL0=document.createElement('canvas');BL0.width=W/4;BL0.height=H/4;const bl0=BL0.getContext('2d');
 function applyBloom(){
   if(S.fx<2||!bloomOK)return;
-  bl1.globalCompositeOperation='copy';bl1.filter='blur(2px)';bl1.drawImage(cv,0,0,W/4,H/4);bl1.filter='none';
+  // the glow comes from lights, tracers and neon, not from dust and smoke: the dust layer is cut out of the glow's source by its
+  // own opacity (twice, so thin haze stays matte too), and a dust cloud also dims the glow of what is behind it
+  bl0.globalCompositeOperation='copy';bl0.drawImage(cv,0,0,W/4,H/4);
+  const db=DL.box;if(db){const z=CAM.z/4;bl0.globalCompositeOperation='destination-out';bl0.setTransform(z,0,0,z,((G.shx||0)-CAM.x)*z,((G.shy||0)-CAM.y)*z);
+    for(let i=0;i<2;i++)bl0.drawImage(DL,db[0],db[1],db[2],db[3],db[0]*2,db[1]*2,db[2]*2,db[3]*2);bl0.setTransform(1,0,0,1,0,0);bl0.globalCompositeOperation='source-over'}
+  bl1.globalCompositeOperation='copy';bl1.filter='blur(2px)';bl1.drawImage(BL0,0,0);bl1.filter='none';
   bl2.globalCompositeOperation='copy';bl2.filter='blur(3px)';bl2.drawImage(BL1,0,0,W/8,H/8);bl2.filter='none';
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='lighter';ctx.imageSmoothingEnabled=true;
   ctx.globalAlpha=.42;ctx.drawImage(BL1,0,0,W,H);ctx.globalAlpha=.5;ctx.drawImage(BL2,0,0,W,H);ctx.restore();
@@ -3660,7 +3669,7 @@ function netClientStart(m){
   auInit();Object.assign(S,m.set||{});
   if(Array.isArray(m.tcol)&&m.tcol.length===2){if(!NET.tcolBak)NET.tcolBak=TEAMCOL.slice();TEAMCOL[0]=m.tcol[0];TEAMCOL[1]=m.tcol[1]}
   curMap=map;buildTerrain(curMap);buildRects(curMap);dctx.clearRect(0,0,W,H);
-  Object.assign(G,{drips:[],stx:[],chars:[],rag:[],pts:[],trc:[],crates:[],rockets:[],feed:[],msg:null,t:0,slow:1,slowT:0,shake:0,mode:m.mode||'ffa',wave:0,toSpawn:0,spawnT:0,interT:2,crateT:999,over:false,teamScore:[0,0],winner:null,range:false,respQ:[],devSlow:false,showHit:false,paused:false});
+  Object.assign(G,{crk:[],drips:[],stx:[],chars:[],rag:[],pts:[],trc:[],crates:[],rockets:[],feed:[],msg:null,t:0,slow:1,slowT:0,shake:0,mode:m.mode||'ffa',wave:0,toSpawn:0,spawnT:0,interT:2,crateT:999,over:false,teamScore:[0,0],winner:null,range:false,respQ:[],devSlow:false,showHit:false,paused:false});
   NET.seen=new Set();NET.cmap=new Map();NET.lastMsg=-1;NET.netPause=false;screen='game';netNetButtons(true);
   document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
   if(NET.st&&NET.st.sq===m.seq)NET.stNew=true}
