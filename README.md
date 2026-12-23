@@ -18,14 +18,40 @@ A neon stickman arcade shooter made for projecting on a wall. The background is 
 - A roll or a jump before the hit lands cancels the move, so you are never locked in.
 - You can shoot while rolling, sliding and flipping, and the gun stays on target.
 - Kills while rolling, flipping, sliding or in the air, and kill streaks, get a style call.
-- Settings › Action: **Gun-fu takedowns**, **Slow motion on kills** and **Cinematic camera** can each be switched off. Settings › Match › **Damage** set to *Deadly* means one head hit, two body hits or three limb hits kill.
+- Settings › Action: **Gun-fu takedowns**, **Slow motion**, **Zoom lens on headshots** and **Cinematic camera** can each be switched off. Slow motion off keeps everything at full speed: kills, takedowns, bodies falling after a headshot and the end of a match. Zoom lens off drops the close-up circle that follows a body after a headshot. Settings › Match › **Damage** set to *Deadly* means one head hit, two body hits or three limb hits kill.
+
+## Animation and close combat
+
+Every weapon has its own set of stances: 16 weapons, about 80 ways to stand and shoot, plus separate ones for crouching, being close to an enemy and resting. A new stance is picked at random when you start a burst, hold the trigger for a while, turn around or aim up or down. Shots land where you aim from every stance.
+
+- **Balance:** the hips sit over the feet, so the head, chest, arms and gun stay balanced. Loose arms hang and swing with their weight. Heavy recoil pushes the back foot.
+- **Feet:** each foot looks for the ground under it, follows slopes and steps, and never sinks. Small gaps between platforms are walked over. With one foot past an edge the fighter wobbles; with none, they fall.
+- **In the air:** shooting in a jump can turn into a dive, a fall backwards, a split or a tuck.
+- **Close combat** (shoot right next to an enemy): each weapon has its own finishers, such as Double Tap, Arm Break, Stock Strike, Chin Blast, Impaler, Battering Ram, Meat Grinder, Tube Smash. The katana has Impale, Cross Cut and Decapitate; the axe has Split, Hook and Chop, and Timber.
+- **Using the body:** Human Shield holds an enemy in front of you, takes the hits from the front and shoots the others (you can walk with it). Body Throw, kicks and rams knock the body into the next enemy. A finishing shot goes on through the body into whoever is behind.
+- **Slow motion:** brutal finishers sometimes go into deep slow motion. Settings › Action › Slow motion turns it off.
+
+## Weapons
+
+All guns, the katana and the axe are drawn in high detail with working parts: pistol slides, the pump, the AK bolt, recoiling Barrett and M2 barrels, spinning Gatling barrels, removable magazines, barrels that glow after long bursts, and an RPG grenade that is only there while one is loaded. The HUD shows a small picture of the weapon in hand.
 
 ## Bullet impacts
 
-Bullet hits use ImpactFX. Each hit throws dust, grit, sparks and a short flash off the surface it hits, and no two hits look the same. Hits on a body throw blood mist along the bullet's path.
+Each bullet hit plays two effects together:
+
+- **ImpactFX:** dust, grit, chunks and sparks off the surface it hits, with no two hits looking the same.
+- **The classic impact** (the game's first version): a bright dust plume, plus a neon flash, glowing spot, light and sparks in the gun's tracer colour.
+
+Hits on a body throw both blood mists along the bullet's path. **Settings › Screen › Bullet impacts** picks **Both** (the default), **New** (ImpactFX only) or **Classic** (the first version only).
+
+Dust behaves like real dust around the terrain. It can't pass through walls or floors. It drifts over the top of a short wall and drops off the end of a block, and dust thrown along the ground rolls off ledges.
+
+Dust and gun smoke are matte grey and never glow, so a long burst builds a grey cloud, not a white blob. Dust bursts out of the hit, then slowly rises and spreads. Dust that meets a wall or ceiling slows down and drifts away from it instead of sliding along it. Fast guns puff a thin haze at the muzzle each round, and their hit flashes and lights stay small.
+
+Sparks, chips and dust bounce off the first surface they reach, so nothing slips through the corner where a block sits on the floor. A fast gun doesn't stack bullet scars into a line along a wall.
 
 - **Surface:** each map has one. Arena Classic, Turbine Towers and Blank Wall are concrete. Slide Valley and the shooting range are dirt. Ice slopes throw snow powder, and bounce pads throw sparks. In the map editor, **Surface** sets your own map to concrete, dirt, sand, wood, grass or metal.
-- **Weapon:** pistols give a small puff, rifles and machine guns a bigger jet, shotguns a spray of small hits. The Barrett, the M2 and the Gatling give a small blast with chunks.
+- **Weapon:** pistols give a small puff, rifles, machine guns and the Gatling a bigger jet, shotguns a spray of small hits. The Barrett and the M2 give a small blast with chunks.
 - **Settings:** Screen › Effects quality sets how big and how many (Ultra is the full effect, Low is light enough for phones). Blood › Blood turns the blood mist off, or makes it heavier on Extreme.
 
 ## Settings
@@ -35,9 +61,9 @@ Open **Settings** from the main menu, or press ⚙ at the top right during a mat
 | Section | What it covers |
 |---|---|
 | Match | score to win, weapon crates, damage, bot skill, friendly fire |
-| Action | gun-fu takedowns, slow motion on kills, cinematic camera |
+| Action | gun-fu takedowns, slow motion, zoom lens on headshots, cinematic camera |
 | Blood | amount of blood, blood left on walls, clearing the wall |
-| Screen | camera, effects quality (also how big bullet hits are), front or rear projection, map lines |
+| Screen | camera, effects quality (also how big bullet hits are), bullet impacts (both, new or classic), front or rear projection, map lines |
 | Sound | volume, human screams |
 | Touch | layout editor, aim assist, hold to fire, hiding the sticks, opacity, aim line, vibration |
 | Help | controls for every device and the tracer colours (main menu only) |
